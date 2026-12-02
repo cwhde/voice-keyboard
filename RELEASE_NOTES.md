@@ -1,6 +1,4 @@
-v1.16.0 — Recording sounds and vibration
+v1.17.2 — Remove per-app keyboard switching
 
-- Add optional recording sounds for keyboard dictation and system speech recognition.
-- Add independent keyboard vibration for recording start and stop, including cancellation and auto-stop.
-- Preview sounds in settings. Both options start on for fresh installs and off for existing saved settings; later choices are preserved.
-- Improve Terminal mode handling of dictated commands, paths and filenames.
+- Remove automatic keyboard switching for selected apps and its Android accessibility service. You can still select Voice Keyboard in the system keyboard picker.
+- Update over 1.17.x to keep your settings and saved texts. The keyboard still recovers interrupted transcriptions and includes the fix for the Android 16 window crash.

@@ -19,6 +19,8 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+private const val SETTINGS_ONLY_STATE = "advanced.settings_only"
+
 class AdvancedSettingsActivity : AppCompatActivity() {
     private val scope = MainScope()
     private lateinit var options: AdvancedPreferences
@@ -27,6 +29,11 @@ class AdvancedSettingsActivity : AppCompatActivity() {
         super.attachBaseContext(InterfaceLanguageManager.applyTo(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 1.17.1 could save the removed app picker in FragmentManager's state. All options
+        // on this screen are persisted immediately, so rebuild it from preferences on upgrade.
+        if (savedInstanceState != null && !savedInstanceState.containsKey(SETTINGS_ONLY_STATE)) {
+            savedInstanceState.clear()
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_advanced_settings)
         options = AdvancedPreferences(this)
@@ -71,6 +78,11 @@ class AdvancedSettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRecognitionGuide).setOnClickListener {
             LinkOpener.open(this, "https://github.com/cwhde/voice-keyboard#voice-input-for-other-apps")
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(SETTINGS_ONLY_STATE, true)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
