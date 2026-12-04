@@ -1,8 +1,10 @@
 # Voice Keyboard
 
+[![Get it on Obtainium](https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/badges/get-on-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/cwhde/voice-keyboard)
+
 Voice Keyboard is an open-source keyboard for Android 7.0 or later. Dictate messages, notes and searches using your own API key for Groq or another speech provider, or connect a compatible server you host. You can also have a text provider clean up, shorten or translate your dictation.
 
-[Get it on F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Latest stable APK on GitHub](https://github.com/rustemar/voice-keyboard/releases/latest) · [Setup](#setup) · [Official website and FAQ](https://voice.rustemar.dev/#faq)
+[Get it on F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Latest stable APK on GitHub](https://github.com/cwhde/voice-keyboard/releases/latest) · [Setup](#setup) · [Official website and FAQ](https://voice.rustemar.dev/#faq)
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Voice Keyboard in a messaging app, with its microphone and silence timer" width="260">
@@ -137,12 +139,12 @@ Apps choosing a fixed component or using their own speech/pronunciation engine m
 
 **F-Droid:** install [Voice Keyboard](https://f-droid.org/en/packages/com.tyraen.voicekeyboard/) through your F-Droid client to manage updates. New releases may appear there later than on GitHub.
 
-**GitHub Releases** — download `VoiceKeyboard.apk` from the [latest stable release](https://github.com/rustemar/voice-keyboard/releases/latest). In the app, **Updates and about → Check for updates** works even with automatic checks turned off. You choose whether to download the update.
+**GitHub Releases** — download `VoiceKeyboard.apk` from the [latest stable release](https://github.com/cwhde/voice-keyboard/releases/latest). In the app, **Updates and about → Check for updates** works even with automatic checks turned off. You choose whether to download the update.
 
 **Obtainium:** use [Obtainium](https://github.com/ImranR98/Obtainium) to install and track Voice Keyboard releases directly from GitHub.
 
 1. Install **Obtainium itself** from its [releases page](https://github.com/ImranR98/Obtainium/releases).
-2. In Obtainium, tap **Add App** and paste `https://github.com/rustemar/voice-keyboard`.
+2. In Obtainium, tap **Add App** and paste `https://github.com/cwhde/voice-keyboard`.
 3. Obtainium will install Voice Keyboard and notify you when new releases are published.
 
 ## Troubleshooting
@@ -170,7 +172,7 @@ The app shows its microphone notice before requesting access from Android. Start
 ## Building from source
 
 ```bash
-git clone https://github.com/rustemar/voice-keyboard.git
+git clone https://github.com/cwhde/voice-keyboard.git
 cd voice-keyboard
 ./gradlew assembleDebug
 ```
