@@ -1,4 +1,4 @@
-v1.18.3 — WAV audio uploads
+v1.19.1 — Hold to dictate and servers without API keys
 
-- Choose WAV under Connection and recognition details → Audio upload format if your speech model or server requires it. This applies to new recordings, including the test recording in settings.
-- Automatic remains the default. Saved recordings are resent in their original format.
+- Hold the microphone while speaking, then release it to transcribe. A quick tap still starts or stops recording.
+- Turn on “Use without an API key” for a speech server you host that doesn't require one. The setting is saved in its recognition profile.

@@ -40,11 +40,11 @@ class ProcessingQueueAutoSendTest {
                 override suspend fun transcribe(audioFile: File, config: TranscriptionConfig) =
                     transcribe(audioFile.readText())
                 override suspend fun validateCredentials(
-                    apiKey: String, endpoint: String, model: String, cacheDir: File
+                    config: TranscriptionConfig, cacheDir: File
                 ) = Result.success("OK")
             },
             { _, _, _ -> postProcess() },
-            store, { online }, { "speech-test" }, { pp },
+            store, { online }, { queueTestProfiles("speech-test") }, { pp },
             { _, text, _ -> saved += text }, test.backgroundScope, { 0L }
         )
         val listener = object : ProcessingQueue.Listener {

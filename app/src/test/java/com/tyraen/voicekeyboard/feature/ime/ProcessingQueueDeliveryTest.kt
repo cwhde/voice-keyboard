@@ -50,11 +50,11 @@ class ProcessingQueueDeliveryTest {
                 }
 
                 override suspend fun validateCredentials(
-                    apiKey: String, endpoint: String, model: String, cacheDir: File
+                    config: TranscriptionConfig, cacheDir: File
                 ) = Result.success("OK")
             },
             { _, _, _ -> error("Post-processing is not enabled") },
-            store, { online }, { "synthetic-key" }, { PostProcessingPreferences() },
+            store, { online }, { queueTestProfiles("synthetic-key") }, { PostProcessingPreferences() },
             { identity, text, trailing ->
                 beforeSave()
                 saved.save(identity.workId, text, trailing, identity.createdAt)
