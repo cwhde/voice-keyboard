@@ -1,4 +1,5 @@
-v1.19.1 — Hold to dictate and servers without API keys
+v1.20.0 — Export and import your dictionary and settings
 
-- Hold the microphone while speaking, then release it to transcribe. A quick tap still starts or stops recording.
-- Turn on “Use without an API key” for a speech server you host that doesn't require one. The setting is saved in its recognition profile.
+- Open Export and import in settings to move your dictionary between Android user profiles or devices. Select Dictionary alone to copy recognition hints, replacements and post-processing terms while keeping your connections and keys. (#22)
+- You can also transfer keyboard preferences, speech profiles and post-processing settings. Review the sections before importing. Each selected section replaces its current contents.
+- API keys are excluded. Importing connections clears existing keys, so finish pending recordings first and re-enter your keys afterwards. Keep the readable JSON file private.

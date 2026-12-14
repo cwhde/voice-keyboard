@@ -28,10 +28,11 @@ For ongoing updates, see [Installation and updates](#installation-and-updates).
 ### Voice Input
 - Real-time voice recording with amplitude visualization
 - **Hold to dictate** (1.19.1+) — pauses won't stop a held recording, even with silence auto-stop enabled. Releasing the microphone counts as a manual stop and leaves the draft for review.
+- **Unwanted phrases** (1.19.3+) — the keyboard filters common phrases that speech models can invent during silence. It checks for speech on your device before dropping phrases like “Thank you” and can trim stray subtitle credits from the end of a dictation. This works even with post-processing off. Existing Saved texts stay unchanged.
 - **Processing queue** — start a new recording immediately, previous ones transcribe in the background
 - **Cancel the latest dictation** — the × button stays available during recognition and post-processing. It cancels only the newest unfinished recording, including one waiting to be resent; earlier recordings continue.
 - **Record now, transcribe later** — queued keyboard recordings are saved privately on the device. If the provider is unreachable, the keyboard retries automatically and can resume after an app restart. For a rejected API key, correct the key and tap Resend. When more than 50 recordings have been set aside after a failure, the app may discard the oldest ones waiting for retry. An unavailable connection counts as a failure even before the first upload.
-- **Saved texts** — if the original text field is unavailable when a dictation finishes, or the app restarts and recovers a queued dictation, the result appears in Saved texts. Tap the count on the keyboard to insert, copy or delete a result. Saved texts survive app restarts. Copying is always your choice.
+- **Saved texts** — if the original text field is unavailable when a dictation finishes, or the app restarts and recovers a queued dictation, the result appears in Saved texts. Tap the count on the keyboard to insert, copy or delete a result. In 1.19.2 and later, the list opens with the newest dictation first. Saved texts survive app restarts. Copying is always your choice.
 - Works with OpenAI-compatible `/audio/transcriptions` and `/chat/completions` audio APIs. Groq with `whisper-large-v3-turbo` is the default. Provider pricing and usage limits depend on your account.
 - **Your own server** — a speech server on your home network works too, over plain `http://` if need be; the settings warn that such an address is not encrypted
 - Configurable API endpoint, model, and language
@@ -125,7 +126,21 @@ Open **Custom vocabulary** in settings and choose a section:
 - **Post-processing vocabulary**: a separate list of names and terms, up to 20,000 characters, sent only to your text provider when you use a supported processing mode or selected-text action. It does not consume the speech prompt budget. Larger lists increase request size and must fit your text model's context. References guide spelling; they are not instructions to insert those terms. Terminal mode omits spelling references.
 - **Local replacements**: enter the recognized wording and the desired replacement separately. Up to 5,000 rules / 100,000 characters are supported. Rules match complete words or phrases without case sensitivity and preserve the replacement's spelling. They run once on keyboard recognition before optional post-processing, including when post-processing is off. Replacements do not cascade into each other or run again on translated text or generated commands. This is literal matching, not fuzzy recognition or language-specific word segmentation; for Chinese/Japanese, use complete phrases with clear boundaries. Selected-text actions and Android's separate speech-recognition service do not apply these rules.
 
-The rule list stays on your device. Your resulting corrected transcript is sent to the text provider when you use a post-processing mode; replacement terms actually used in that transcript also serve as spelling references, except in Terminal mode. Failed keyboard recordings retain a private snapshot of their dictionary settings, so retries use the original rules. Recordings queued before these dictionary features were added keep their original recognition hints and do not acquire the new vocabulary or replacement rules on retry.
+The keyboard applies the rule list locally. Your resulting corrected transcript is sent to the text provider when you use a post-processing mode; replacement terms actually used in that transcript also serve as spelling references, except in Terminal mode. Failed keyboard recordings retain a private snapshot of their dictionary settings, so retries use the original rules. Recordings queued before these dictionary features were added keep their original recognition hints and do not acquire the new vocabulary or replacement rules on retry.
+
+### Transfer your dictionary or settings
+
+Available from 1.20.0. All recognition profiles in the same installation share one dictionary. Separate Android users have their own app data.
+
+1. Open **Export and import** in settings. All three sections are selected by default. To copy just the dictionary between Android profiles, leave only **Dictionary** checked.
+2. Tap **Export selected** and choose a private location. The file is readable UTF-8 JSON. It can contain names, custom prompts and server addresses. Anyone with access to the file can read it.
+3. On the other device or profile, open **Export and import → Choose file to import**. Review the sections, uncheck any you want to keep unchanged and confirm. Each selected section replaces its current contents, including empty lists.
+
+**API keys are excluded.** Importing only the dictionary keeps your existing profiles and keys. Importing **Recognition and post-processing** replaces all speech profiles and text provider settings. Check the listed servers before confirming, then re-enter your keys. Finish any pending recordings first, since they cannot be retried with the new profiles.
+
+The app blocks export if it detects saved credentials in the selected text. Server addresses with embedded logins, fragments or query parameters other than `api-version` are also excluded from transfer. If needed, deselect **Recognition and post-processing** and set up those connections manually.
+
+**Keyboard and interface** includes the theme, interface language, recording preferences and typing options. Microphone permission, voice input for other apps and update consent stay on each device. Recordings, saved texts and logs are never included in the settings file.
 
 ### Using it with another keyboard
 
@@ -174,7 +189,7 @@ Apps choosing a fixed component or using their own speech/pronunciation engine m
 - **"Microphone permission required"** — tap the mic again and the system prompt appears. After "Don't ask again" the app opens its settings page instead; allow the microphone there.
 - **Save and check key says "Not found"** — check the endpoint and model ID. The provider's message in brackets may identify a mistyped address or a retired model.
 - **A red recording counter** — the keyboard is holding recordings for retry. Connection failures retry automatically. Tap Resend after fixing a key, or hold the resend button twice to delete recordings waiting for retry.
-- **My dictation didn’t appear in the field** — open **Saved texts** on the keyboard. If you switched fields or the app did not provide the text around the cursor, Voice Keyboard keeps the result there. Open the field you want and tap **Insert**, or use **Copy** to paste the text yourself.
+- **My dictation didn’t appear in the field** — tap the **Saved texts** count on the keyboard. If you switched fields or the app did not provide the text around the cursor, Voice Keyboard keeps the result there. On versions before 1.19.2, scroll to the bottom for the newest dictation. Open the field you want and tap **Insert**, or use **Copy** to paste the text yourself.
 
 ## Privacy
 
@@ -198,7 +213,9 @@ cd voice-keyboard
 
 ## Third-party components
 
-Keyboard pause detection uses [Silero VAD](https://github.com/snakers4/silero-vad) by the Silero Team and [ONNX Runtime](https://onnxruntime.ai/) by its contributors, both under the MIT license. The model runs locally and is included in the app; it does not introduce another audio recipient. The source revision, original and bundled model checksums, and license texts are included in `app/src/main/assets/third_party/`. Release builds use the compact runtime built from pinned sources; see [the build recipe](tools/onnxruntime/README.md). Speech-to-text still uses your configured provider.
+Keyboard pause detection and phrase filtering use [Silero VAD](https://github.com/snakers4/silero-vad) by the Silero Team and [ONNX Runtime](https://onnxruntime.ai/) by its contributors, both under the MIT license. The model runs locally and is included in the app. The source revision, original and bundled model checksums, and license texts are included in `app/src/main/assets/third_party/`. Release builds use the compact runtime built from pinned sources. See [the build recipe](tools/onnxruntime/README.md). Speech-to-text still uses your configured provider.
+
+The phrase filter draws on [Sacha Arbonel’s noise transcripts](https://huggingface.co/datasets/sachaarbonel/whisper-hallucinations) and [DSP-AGH’s Whisper research](https://github.com/DSP-AGH/ICASSP2025_Whisper_Hallucination). The rules were checked against [Scicom’s comparison with real speech](https://huggingface.co/datasets/Scicom-intl/Whisper-Hallucination). The app uses a small set of built-in rules and never contacts these sources.
 
 ## License
 
