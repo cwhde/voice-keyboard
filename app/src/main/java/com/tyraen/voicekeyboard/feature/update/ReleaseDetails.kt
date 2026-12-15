@@ -2,7 +2,7 @@ package com.tyraen.voicekeyboard.feature.update
 
 import org.json.JSONObject
 
-internal const val RELEASES = "https://github.com/rustemar/voice-keyboard/releases"
+internal const val RELEASES = "https://github.com/cwhde/voice-keyboard/releases"
 internal val VERSION = Regex("""[0-9]{1,9}(\.[0-9]{1,9}){1,3}""")
 
 internal data class ReleaseDetails(
