@@ -39,7 +39,7 @@ class ProcessingQueueDictionaryTest {
         val dispatcher = StandardTestDispatcher(test.testScheduler)
         val store = ParkedRecordingStore(File(dir, "parked"), dispatcher)
         val saved = PendingTranscriptStore(File(dir, "saved"), dispatcher)
-        val prefs = PostProcessingPreferences(enabled = true, apiKey = "pp-test")
+        val prefs = PostProcessingPreferences(enabled = true, apiKey = "pp-test", terminalVisible = true)
         var online = true
         var editorSession = 1L
         var acceptsInsertion = true
@@ -61,7 +61,7 @@ class ProcessingQueueDictionaryTest {
             },
             { prompt, _, _ -> ppRequests += prompt; postProcess(prompt) },
             store, { online }, { queueTestProfiles("speech-test") }, { prefs },
-            { identity, text, trailing -> saved.save(identity.workId, text, trailing, identity.createdAt) },
+            { saved.save(it) },
             test.backgroundScope, { 0L }, { saved.isCompleted(it) }, { saved.acknowledgeAudioCleanup(it) }
         )
         val listener = object : ProcessingQueue.Listener {
@@ -193,7 +193,10 @@ class ProcessingQueueDictionaryTest {
         runCurrent()
 
         assertEquals("beta", currentDictation(f.ppRequests.single()))
-        assertEquals(listOf("printf beta"), f.inserted)
+        assertTrue(f.inserted.isEmpty())
+        val command = f.saved.transcripts.value.single()
+        assertEquals("printf beta", command.text)
+        assertTrue(command.terminal)
     }
 
     @Test fun `a late result saved for another editor uses the same corrected text`() = runTest {
@@ -255,6 +258,20 @@ class ProcessingQueueDictionaryTest {
         assertEquals("Use Gboard.", currentDictation(prompt))
         assertTrue(promptContains(prompt, "CaptureOnlyTerm"))
         assertEquals(0, restarted.store.count.value)
+    }
+
+    @Test fun `a different text server on retry skips post-processing and keeps local corrections`() = runTest {
+        val f = Fixture(this)
+        val item = f.item("Use gabbord.", "fix", replacements = rules("gabbord" to "Gboard"))
+            .copy(ppPreferences = f.prefs.copy(endpoint = "https://previous.invalid/v1", apiKey = "previous"))
+        f.store.park(item, item.audioFile, ParkedRecording.State.WAITING_NETWORK, 1)
+        f.queue.bootstrap()
+        runCurrent()
+
+        assertEquals(1, f.speechRequests.size)
+        assertTrue(f.ppRequests.isEmpty())
+        assertEquals("Use Gboard.", f.saved.transcripts.value.single().text)
+        assertEquals(0, f.store.count.value)
     }
 
     @Test fun `legacy parked recordings without dictionary metadata retain normal behavior`() = runTest {

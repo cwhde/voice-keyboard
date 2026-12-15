@@ -47,9 +47,12 @@ object ServiceLocator {
         }
     }
 
-    val postProcessingClient: PostProcessingClient by lazy { PostProcessingClient(httpClient) }
+    val postProcessingClient: PostProcessingClient by lazy {
+        PostProcessingClient(httpClient, preferenceStore::loadPostProcessing)
+    }
 
-    val releaseChecker: ReleaseChecker by lazy { ReleaseChecker(httpClient) }
+    // The updater handles its own permitted HTTPS hops independently of the provider client.
+    val releaseChecker: ReleaseChecker by lazy { ReleaseChecker(HttpClientProvider.create()) }
 
     val connectivityMonitor: ConnectivityMonitor by lazy { ConnectivityMonitor(appContext) }
 

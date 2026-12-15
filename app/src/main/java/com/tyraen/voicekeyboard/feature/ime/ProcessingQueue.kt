@@ -51,7 +51,7 @@ class ProcessingQueue internal constructor(
     private val isOnline: () -> Boolean,
     private val loadEndpointProfiles: suspend () -> EndpointProfiles,
     private val loadPostProcessing: suspend () -> PostProcessingPreferences,
-    private val savedTranscriptDelivery: suspend (WorkIdentity, String, Boolean) -> Unit,
+    private val savedTranscriptDelivery: suspend (PendingTranscript) -> Unit,
     private val scope: CoroutineScope,
     elapsedRealtime: () -> Long,
     private val isTranscriptCompleted: suspend (String) -> Boolean = { false },
@@ -75,9 +75,7 @@ class ProcessingQueue internal constructor(
         connectivity::isOnline,
         preferenceStore::loadEndpointProfiles,
         preferenceStore::loadPostProcessing,
-        { identity, text, trailingSpace ->
-            pendingTranscriptStore.save(identity.workId, text, trailingSpace, identity.createdAt)
-        },
+        { pendingTranscriptStore.save(it) },
         CoroutineScope(Dispatchers.Main + SupervisorJob()),
         SystemClock::elapsedRealtime,
         pendingTranscriptStore::isCompleted,
@@ -104,6 +102,8 @@ class ProcessingQueue internal constructor(
         fun onFailedCountChanged(count: Int)
         fun onError(message: String)
         fun onCancellableWorkChanged(available: Boolean) {}
+        fun requiresTerminalReview(editorSessionToken: Long): Boolean = false
+        fun onCommandSaved(id: String, editorSessionToken: Long) {}
         /** A failed/unfinished chunk must not be sent later as part of a newer composed draft. */
         fun onAutoSendInvalidated() {}
     }
@@ -613,7 +613,12 @@ class ProcessingQueue internal constructor(
     private suspend fun deliver(item: QueueItem, text: String, pipelineSucceeded: Boolean): Boolean {
         val l = listener
         val editorToken = item.editorSessionToken
-        if (l != null && editorToken != null) {
+        // A terminal result must reach private storage before the user decides to insert it.
+        // This includes raw fallbacks and retries whose capture-time mode is no longer active.
+        val terminal = item.ppTerminal || (editorToken != null && notifyListener("terminal editor", l) {
+            it.requiresTerminalReview(editorToken)
+        } == true)
+        if (!terminal && l != null && editorToken != null) {
             checkpointEditorDelivery(item.workId, text, item.addTrailingSpace, item.createdAt)
         }
         // A newer capture can begin after the error itself. Revoke its intention at delivery
@@ -621,7 +626,7 @@ class ProcessingQueue internal constructor(
         val pipelineReason = when {
             !pipelineSucceeded -> "pipeline_fallback"
             item.isReplay -> "parked_replay"
-            item.ppTerminal -> "terminal_mode"
+            terminal -> "terminal_mode"
             else -> null
         }
         if (pipelineReason != null) invalidatePendingAutoSend(pipelineReason)
@@ -629,20 +634,23 @@ class ProcessingQueue internal constructor(
         if (item.autoSendRequest?.isPending == true && !isolated) {
             DiagnosticLog.record(TAG, "Auto-send blocked reason=queue_work")
         }
-        if (item.isReplay || item.ppTerminal || !isolated) item.autoSendRequest?.cancel()
-        if (editorToken != null && notifyListener("text delivery", l) {
+        if (item.isReplay || terminal || !isolated) item.autoSendRequest?.cancel()
+        if (!terminal && editorToken != null && notifyListener("text delivery", l) {
                 // Preserve overrides on delegated legacy listeners: Kotlin delegation of the
                 // overload would otherwise bypass their three-argument delivery callback.
                 if (item.autoSendRequest == null) it.onTextReady(text, item.addTrailingSpace, editorToken)
                 else it.onTextReady(text, item.addTrailingSpace, editorToken, item.autoSendRequest)
             } == true) return true
-        invalidatePendingAutoSend("editor_unavailable")
+        if (!terminal) invalidatePendingAutoSend("editor_unavailable")
         // A save failure must propagate: processNext parks the original audio and retries instead
         // of deleting the only copy of a dictation. No system clipboard is changed automatically.
         withContext(NonCancellable) {
-            savedTranscriptDelivery(WorkIdentity(item.workId, item.createdAt), text, item.addTrailingSpace)
+            savedTranscriptDelivery(PendingTranscript(item.workId, text, item.addTrailingSpace, item.createdAt, terminal))
         }
-        DiagnosticLog.record(TAG, "Original editor unavailable — saved transcript for later")
+        if (terminal && editorToken != null) {
+            notifyListener("terminal review", l) { it.onCommandSaved(item.workId, editorToken) }
+        }
+        DiagnosticLog.record(TAG, "Saved transcript for later insertion")
         return false
     }
 
@@ -674,10 +682,10 @@ class ProcessingQueue internal constructor(
         if (waiting.isEmpty()) return
         // Read a single profile snapshot before claiming files. A temporary settings error can retry later.
         val profiles: EndpointProfiles
-        val ppApiKey: String
+        val postProcessing: PostProcessingPreferences
         try {
             profiles = loadEndpointProfiles()
-            ppApiKey = loadPostProcessing().apiKey
+            postProcessing = loadPostProcessing()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -700,6 +708,7 @@ class ProcessingQueue internal constructor(
                 retryStorage("save the retry state") { store.update(rec.id, ParkedRecording.State.NEEDS_ATTENTION) }
                 continue
             }
+            val ppApiKey = rec.postProcessingKeyFrom(postProcessing)
             queue.add(rec.toQueueItem(apiKey, ppApiKey).copy(editorSessionToken = editorSessionTokens[rec.workId]))
             enqueued++
         }
@@ -787,14 +796,16 @@ class ProcessingQueue internal constructor(
             return text
         }
 
-        // The option is live consent, even for a recording whose other preferences were
-        // snapshotted earlier. Settings also invalidate the generation synchronously on disable.
-        if (!canUseContext(item)) {
+        // A previous stage can take minutes. Re-read consent immediately before each
+        // new request and keep any result already obtained if the user revoked access.
+        suspend fun maySend(): Boolean {
             val live = loadPostProcessing()
+            checkActive(item)
             if (!live.enabled || !live.contextEnabled) recentContext.clear()
+            if (live.permitsRequest(pp)) return true
+            onFallback()
+            return false
         }
-        // Re-read this same generation before each stage: turning the option off during a call
-        // removes history from subsequent stages too, without ever adding this dictation to itself.
         fun context() = if (pp.contextEnabled) recentContext.snapshot(item.contextToken) else emptyList()
 
         checkActive(item)
@@ -802,6 +813,7 @@ class ProcessingQueue internal constructor(
 
         // Terminal mode: convert voice to shell commands (exclusive, skips all other modes)
         if (item.ppTerminal) {
+            if (!maySend()) return processed
             DiagnosticLog.record(TAG, "Terminal mode")
             val terminalPrompt = PostProcessingPrompts.buildTerminal(processed, pp)
             val result = processText(terminalPrompt, pp, null)
@@ -817,6 +829,7 @@ class ProcessingQueue internal constructor(
 
         // First: fix/shorten/emoji
         if (PostProcessingPrompts.hasAnyMode(item.ppFix, item.ppShorten, item.ppEmoji)) {
+            if (!maySend()) return processed
             DiagnosticLog.record(TAG, "Post-processing: fix=${item.ppFix}, shorten=${item.ppShorten}, emoji=${item.ppEmoji}")
             val promptParts = PostProcessingPrompts.build(item.ppFix, item.ppShorten, item.ppEmoji, processed, pp, referenceVocabulary, context())
             val result = processText(promptParts, pp, null)
@@ -832,6 +845,7 @@ class ProcessingQueue internal constructor(
 
         // Then: rhyme
         if (item.ppRhyme) {
+            if (!maySend()) return processed
             DiagnosticLog.record(TAG, "Rhyming text")
             val rhymePrompt = PostProcessingPrompts.buildRhyme(processed, referenceVocabulary, context())
             val result = processText(rhymePrompt, pp, pp.resolvedTranslateModel())
@@ -847,6 +861,7 @@ class ProcessingQueue internal constructor(
 
         // Then: translate
         if (item.ppTranslate) {
+            if (!maySend()) return processed
             DiagnosticLog.record(TAG, "Translating to: ${pp.translateLang}")
             val translatePrompt = PostProcessingPrompts.buildTranslate(processed, pp.translateLang, referenceVocabulary, context())
             val result = processText(translatePrompt, pp, pp.resolvedTranslateModel())
@@ -866,7 +881,8 @@ class ProcessingQueue internal constructor(
     private suspend fun canUseContext(item: QueueItem): Boolean {
         if (item.ppPreferences?.contextEnabled != true || item.ppTerminal || item.contextToken == null) return false
         val live = loadPostProcessing()
-        return live.enabled && live.contextEnabled
+        if (!live.enabled || !live.contextEnabled) recentContext.clear()
+        return live.contextEnabled && live.permitsRequest(item.ppPreferences)
     }
 
     private suspend fun checkActive(item: QueueItem) {

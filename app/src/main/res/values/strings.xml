@@ -73,6 +73,7 @@
     <string name="update_downloading_progress">Downloading update… %d%%</string>
     <string name="update_download_failed">Download failed</string>
     <string name="update_download_failed_message">Could not download the update. Try again later.</string>
+    <string name="update_verification_failed">Could not verify the update. Installation stopped.</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_open_browser">Open in browser</string>
     <string name="update_check">Check for updates</string>
@@ -87,6 +88,7 @@
     <string name="update_source_disclosure">This APK is downloaded from GitHub Releases. It comes straight from the developer and is not reviewed by the app store you installed from.</string>
     <string name="settings_get_api_key">Free Groq key → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral API key → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini API key → Google AI Studio</string>
     <string name="settings_provider_hint">Use an API key from the selected speech provider. Presets fill in the address and model.</string>
     <string name="about_project">GitHub — About the project</string>
     <string name="link_copied">Link copied</string>
@@ -131,6 +133,8 @@
     <string name="pp_terminal">Terminal</string>
     <string name="pp_terminal_visible">Show terminal mode button</string>
     <string name="pp_terminal_visible_hint">Converts voice input into shell commands. Useful for SSH/terminal work.</string>
+    <string name="terminal_review">Review before inserting</string>
+    <string name="terminal_insert_blocked">Terminal input must be a single line of plain text without control characters.</string>
     <string name="pp_open_settings">Post-processing (optional)</string>
     <string name="settings_postprocessing_hint">Text cleanup uses a separately configured API key. Speech recognition works without post-processing.</string>
     <string name="vocabulary_open_settings">Custom vocabulary</string>
@@ -186,7 +190,8 @@
     <string name="keyboard_switch">Switch keyboard</string>
     <string name="settings_saved">Settings saved.</string>
     <string name="test_status_set_key">Set the API key first and press \"%1$s\"</string>
-    <string name="test_status_recording">Recording… tap \"Stop &amp; Transcribe\" when done</string>
+    <string name="test_status_recording">Recording… tap \"Stop &amp; Transcribe\" when done\nThe test is cancelled after 1 minute.</string>
+    <string name="test_cancelled">Test recording cancelled. No audio was sent.</string>
     <string name="test_status_failed">Recording failed</string>
     <string name="test_status_success">Success</string>
     <string name="test_status_no_speech">No speech detected. Try speaking louder.</string>
@@ -215,6 +220,10 @@
     <string name="transfer_connections">Recognition and post-processing</string>
     <string name="transfer_connections_hint">Profiles, server addresses, models, dictation languages and prompts</string>
     <string name="transfer_privacy">API keys are excluded. The JSON file is readable by anyone who has it. Keep it private.</string>
+    <string name="transfer_include_keys">Include API keys</string>
+    <string name="transfer_keys_warning">This unencrypted JSON file will include API keys for speech profiles and post-processing. Anyone with the file can use them. Save it locally and avoid synced folders.</string>
+    <string name="transfer_import_keys">This file includes API keys. Importing will replace all profiles and current keys with those in the file. Pending recordings from old profiles can no longer be sent.</string>
+    <string name="transfer_profile_number">Speech profile %1$d</string>
     <string name="transfer_export">Export selected</string>
     <string name="transfer_open">Choose file to import</string>
     <string name="transfer_preview">Choose what to import</string>
@@ -227,7 +236,7 @@
     <string name="transfer_exported">File saved</string>
     <string name="transfer_imported">Settings imported</string>
     <string name="transfer_invalid">Invalid or unsupported settings file. Nothing was imported.</string>
-    <string name="transfer_unsafe">Check your saved text and server addresses for API keys or credentials, or deselect those sections.</string>
+    <string name="transfer_unsafe_field">Check “%1$s” for a saved API key or an unsupported URL. Edit this field or deselect its section.</string>
     <string name="transfer_export_error">Could not export the selected settings. Check your settings and where you are saving the file.</string>
     <string name="transfer_import_error">Could not read the file. Try choosing it again.</string>
     <string name="transfer_save_error">Could not save the imported settings.</string>

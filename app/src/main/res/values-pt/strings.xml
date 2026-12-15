@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Baixando atualização… %d%%</string>
     <string name="update_download_failed">Falha no download</string>
     <string name="update_download_failed_message">Não foi possível baixar a atualização. Tente novamente mais tarde.</string>
+    <string name="update_verification_failed">Não foi possível verificar a atualização. A instalação foi interrompida.</string>
     <string name="update_cancel">Cancelar</string>
     <string name="update_open_browser">Abrir no navegador</string>
     <string name="update_check">Verificar atualizações</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Não foi possível verificar atualizações. Verifique sua conexão com a internet.</string>
     <string name="settings_get_api_key">Chave Groq gratuita → console.groq.com</string>
     <string name="settings_get_api_key_alt">Chave de API da Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Chave de API do Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Use uma chave API do serviço de reconhecimento selecionado. Os perfis preenchem o endereço e o modelo.</string>
     <string name="about_project">GitHub — Sobre o projeto</string>
     <string name="link_copied">Link copiado</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminal</string>
     <string name="pp_terminal_visible">Mostrar botão do modo terminal</string>
     <string name="pp_terminal_visible_hint">Converte entrada de voz em comandos de terminal. Útil para trabalho SSH.</string>
+    <string name="terminal_review">Revise antes de inserir</string>
+    <string name="terminal_insert_blocked">No terminal, só é possível inserir uma linha de texto simples sem caracteres de controle.</string>
     <string name="pp_open_settings">Pós-processamento (opcional)</string>
     <string name="settings_postprocessing_hint">A chave API para melhorar o texto é configurada separadamente. O reconhecimento de voz funciona sem pós-processamento.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Trocar teclado</string>
     <string name="settings_saved">Configurações salvas.</string>
     <string name="test_status_set_key">Informe primeiro a chave de API e toque em «%1$s»</string>
-    <string name="test_status_recording">Gravando… toque em «Parar e transcrever» quando terminar</string>
+    <string name="test_status_recording">Gravando… toque em «Parar e transcrever» quando terminar\nO teste será cancelado após um minuto.</string>
+    <string name="test_cancelled">Gravação de teste cancelada. Nenhum áudio foi enviado.</string>
     <string name="test_status_failed">Falha na gravação</string>
     <string name="test_status_success">Sucesso</string>
     <string name="test_status_no_speech">Nenhuma fala detectada. Tente falar mais alto.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Reconhecimento e pós-processamento</string>
     <string name="transfer_connections_hint">Perfis, endereços de servidores, modelos, idiomas de ditado e prompts</string>
     <string name="transfer_privacy">As chaves de API ficam de fora. Qualquer pessoa com acesso ao arquivo JSON pode lê-lo. Mantenha-o em um local privado.</string>
+    <string name="transfer_include_keys">Incluir chaves de API</string>
+    <string name="transfer_keys_warning">Este arquivo JSON não será criptografado e incluirá as chaves de API dos perfis de reconhecimento de voz e do pós-processamento. Qualquer pessoa com acesso ao arquivo poderá usar as chaves. Salve o arquivo no dispositivo, fora das pastas sincronizadas.</string>
+    <string name="transfer_import_keys">Este arquivo contém chaves de API. A importação substituirá todos os perfis e as chaves atuais pelos perfis e pelas chaves do arquivo. As gravações pendentes dos perfis anteriores não poderão mais ser enviadas.</string>
+    <string name="transfer_unsafe_field">Verifique se o campo “%1$s” contém uma chave de API salva ou um URL não compatível. Edite o campo ou desmarque a seção correspondente.</string>
+    <string name="transfer_profile_number">Perfil de reconhecimento de voz %1$d</string>
     <string name="transfer_export">Exportar seleção</string>
     <string name="transfer_open">Escolher arquivo para importar</string>
     <string name="transfer_preview">Escolha o que importar</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Arquivo salvo</string>
     <string name="transfer_imported">Configurações importadas</string>
     <string name="transfer_invalid">O arquivo de configurações é inválido ou o formato não é compatível. Nada foi importado.</string>
-    <string name="transfer_unsafe">Verifique se o texto salvo e os endereços dos servidores contêm chaves de API ou credenciais, ou desmarque essas seções.</string>
     <string name="transfer_export_error">Não foi possível exportar as configurações selecionadas. Verifique as configurações e o local onde está salvando o arquivo.</string>
     <string name="transfer_import_error">Não foi possível ler o arquivo. Tente selecioná-lo novamente.</string>
     <string name="transfer_save_error">Não foi possível salvar as configurações importadas.</string>

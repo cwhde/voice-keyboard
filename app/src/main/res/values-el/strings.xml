@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Λήψη ενημέρωσης… %d%%</string>
     <string name="update_download_failed">Η λήψη απέτυχε</string>
     <string name="update_download_failed_message">Δεν ήταν δυνατή η λήψη της ενημέρωσης. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="update_verification_failed">Δεν ήταν δυνατή η επαλήθευση της ενημέρωσης. Η εγκατάσταση σταμάτησε.</string>
     <string name="update_cancel">Ακύρωση</string>
     <string name="update_open_browser">Άνοιγμα στο πρόγραμμα περιήγησης</string>
     <string name="update_check">Έλεγχος ενημερώσεων</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Δεν ήταν δυνατός ο έλεγχος ενημερώσεων. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο.</string>
     <string name="settings_get_api_key">Δωρεάν κλειδί Groq → console.groq.com</string>
     <string name="settings_get_api_key_alt">Κλειδί API Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Κλειδί API Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Χρησιμοποιήστε κλειδί API του επιλεγμένου παρόχου ομιλίας. Τα προφίλ συμπληρώνουν τη διεύθυνση και το μοντέλο.</string>
     <string name="about_project">GitHub — Σχετικά με το έργο</string>
     <string name="link_copied">Ο σύνδεσμος αντιγράφηκε</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Τερματικό</string>
     <string name="pp_terminal_visible">Εμφάνιση κουμπιού λειτουργίας τερματικού</string>
     <string name="pp_terminal_visible_hint">Μετατρέπει τη φωνητική εισαγωγή σε εντολές κελύφους. Χρήσιμο για εργασία SSH/τερματικού.</string>
+    <string name="terminal_review">Έλεγχος πριν από την εισαγωγή</string>
+    <string name="terminal_insert_blocked">Στο τερματικό επιτρέπεται μόνο μία γραμμή απλού κειμένου χωρίς χαρακτήρες ελέγχου.</string>
     <string name="pp_open_settings">Μετεπεξεργασία (προαιρετικά)</string>
     <string name="settings_postprocessing_hint">Το κλειδί API για τη βελτίωση κειμένου ρυθμίζεται ξεχωριστά. Η αναγνώριση ομιλίας λειτουργεί χωρίς μετεπεξεργασία.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Αλλαγή πληκτρολογίου</string>
     <string name="settings_saved">Οι ρυθμίσεις αποθηκεύτηκαν.</string>
     <string name="test_status_set_key">Εισαγάγετε πρώτα το κλειδί API και πατήστε «%1$s»</string>
-    <string name="test_status_recording">Ηχογράφηση… πατήστε «Διακοπή και μεταγραφή» όταν τελειώσετε</string>
+    <string name="test_status_recording">Ηχογράφηση… πατήστε «Διακοπή και μεταγραφή» όταν τελειώσετε\nΗ δοκιμή ακυρώνεται μετά από ένα λεπτό.</string>
+    <string name="test_cancelled">Η δοκιμαστική ηχογράφηση ακυρώθηκε. Δεν στάλθηκε ήχος.</string>
     <string name="test_status_failed">Η ηχογράφηση απέτυχε</string>
     <string name="test_status_success">Επιτυχία</string>
     <string name="test_status_no_speech">Δεν ανιχνεύθηκε ομιλία. Δοκιμάστε να μιλήσετε πιο δυνατά.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Αναγνώριση και μετεπεξεργασία</string>
     <string name="transfer_connections_hint">Προφίλ, διευθύνσεις διακομιστών, μοντέλα, γλώσσες υπαγόρευσης και οδηγίες προς τα μοντέλα</string>
     <string name="transfer_privacy">Τα κλειδιά API εξαιρούνται. Όποιος έχει το αρχείο JSON μπορεί να το διαβάσει. Κρατήστε το ιδιωτικό.</string>
+    <string name="transfer_include_keys">Συμπερίληψη κλειδιών API</string>
+    <string name="transfer_keys_warning">Το μη κρυπτογραφημένο αρχείο JSON θα περιέχει τα κλειδιά API για τα προφίλ αναγνώρισης και τη μετεπεξεργασία. Όποιος έχει το αρχείο μπορεί να χρησιμοποιήσει τα κλειδιά. Αποθηκεύστε το αρχείο τοπικά σε φάκελο που δεν συγχρονίζεται.</string>
+    <string name="transfer_import_keys">Αυτό το αρχείο περιέχει κλειδιά API. Κατά την εισαγωγή, όλα τα τρέχοντα προφίλ και κλειδιά θα αντικατασταθούν από εκείνα του αρχείου. Οι εκκρεμείς ηχογραφήσεις των παλιών προφίλ δεν θα μπορούν πλέον να σταλούν.</string>
+    <string name="transfer_unsafe_field">Ελέγξτε αν το πεδίο «%1$s» περιέχει αποθηκευμένο κλειδί API ή μη υποστηριζόμενη διεύθυνση URL. Επεξεργαστείτε το πεδίο ή αποεπιλέξτε την ενότητα στην οποία ανήκει.</string>
+    <string name="transfer_profile_number">Προφίλ αναγνώρισης %1$d</string>
     <string name="transfer_export">Εξαγωγή επιλεγμένων</string>
     <string name="transfer_open">Επιλογή αρχείου για εισαγωγή</string>
     <string name="transfer_preview">Επιλέξτε τι θα εισαγάγετε</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Το αρχείο αποθηκεύτηκε</string>
     <string name="transfer_imported">Οι ρυθμίσεις εισήχθησαν</string>
     <string name="transfer_invalid">Το αρχείο ρυθμίσεων δεν είναι έγκυρο ή δεν υποστηρίζεται. Δεν εισήχθη τίποτα.</string>
-    <string name="transfer_unsafe">Ελέγξτε αν το αποθηκευμένο κείμενο και οι διευθύνσεις διακομιστών περιέχουν κλειδιά API ή στοιχεία σύνδεσης, ή αποεπιλέξτε αυτές τις ενότητες.</string>
     <string name="transfer_export_error">Αποτυχία εξαγωγής των επιλεγμένων ρυθμίσεων. Ελέγξτε τις ρυθμίσεις και τη θέση αποθήκευσης του αρχείου.</string>
     <string name="transfer_import_error">Δεν ήταν δυνατή η ανάγνωση του αρχείου. Δοκιμάστε να το επιλέξετε ξανά.</string>
     <string name="transfer_save_error">Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων που εισαγάγατε.</string>

@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Ladataan päivitystä… %d%%</string>
     <string name="update_download_failed">Lataus epäonnistui</string>
     <string name="update_download_failed_message">Päivityksen lataus epäonnistui. Yritä myöhemmin uudelleen.</string>
+    <string name="update_verification_failed">Päivitystä ei voitu vahvistaa. Asennus keskeytettiin.</string>
     <string name="update_cancel">Peruuta</string>
     <string name="update_open_browser">Avaa selaimessa</string>
     <string name="update_check">Tarkista päivitykset</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Päivityksiä ei voitu tarkistaa. Tarkista internet-yhteytesi.</string>
     <string name="settings_get_api_key">Ilmainen Groq-avain → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistralin API-avain → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Geminin API-avain → Google AI Studio</string>
     <string name="settings_provider_hint">Käytä valitun puhepalvelun API-avainta. Esiasetukset täyttävät osoitteen ja mallin.</string>
     <string name="about_project">GitHub — Tietoa projektista</string>
     <string name="link_copied">Linkki kopioitu</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminaali</string>
     <string name="pp_terminal_visible">Näytä terminaalitilan painike</string>
     <string name="pp_terminal_visible_hint">Muuntaa puhesyötteen komentotulkin komennoiksi. Hyödyllinen SSH-/terminaalityössä.</string>
+    <string name="terminal_review">Tarkista ennen lisäämistä</string>
+    <string name="terminal_insert_blocked">Päätteeseen voi lisätä vain yhden rivin muotoilematonta tekstiä ilman ohjausmerkkejä.</string>
     <string name="pp_open_settings">Jälkikäsittely (valinnainen)</string>
     <string name="settings_postprocessing_hint">Tekstin muokkauksen API-avain määritetään erikseen. Puheentunnistus toimii ilman jälkikäsittelyä.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Vaihda näppäimistöä</string>
     <string name="settings_saved">Asetukset tallennettu.</string>
     <string name="test_status_set_key">Anna ensin API-avain ja napauta ”%1$s”</string>
-    <string name="test_status_recording">Tallennetaan… napauta ”Pysäytä ja litteroi”, kun olet valmis</string>
+    <string name="test_status_recording">Tallennetaan… napauta ”Pysäytä ja litteroi”, kun olet valmis\nTesti perutaan minuutin kuluttua.</string>
+    <string name="test_cancelled">Testitallennus peruttu. Ääntä ei lähetetty.</string>
     <string name="test_status_failed">Tallennus epäonnistui</string>
     <string name="test_status_success">Onnistui</string>
     <string name="test_status_no_speech">Puhetta ei havaittu. Kokeile puhua kovempaa.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Puheentunnistus ja jälkikäsittely</string>
     <string name="transfer_connections_hint">Profiilit, palvelinosoitteet, mallit, sanelukielet ja kehotteet</string>
     <string name="transfer_privacy">API-avaimet jätetään pois. Kuka tahansa, jolla on JSON-tiedosto, voi lukea sen. Pidä tiedosto yksityisenä.</string>
+    <string name="transfer_include_keys">Sisällytä API-avaimet</string>
+    <string name="transfer_keys_warning">Salaamaton JSON-tiedosto sisältää puheentunnistusprofiilien ja jälkikäsittelyn API-avaimet. Kuka tahansa, jolla on tiedosto, voi käyttää avaimia. Tallenna tiedosto laitteelle kansioon, jota ei synkronoida.</string>
+    <string name="transfer_import_keys">Tämä tiedosto sisältää API-avaimia. Tuonti korvaa kaikki nykyiset profiilit ja avaimet tiedoston profiileilla ja avaimilla. Vanhojen profiilien jonossa olevia tallenteita ei voi enää lähettää.</string>
+    <string name="transfer_unsafe_field">Tarkista, sisältääkö kenttä ”%1$s” tallennetun API-avaimen tai URL-osoitteen, jota ei tueta. Muokkaa kenttää tai poista valinta sen osiosta.</string>
+    <string name="transfer_profile_number">Puheentunnistusprofiili %1$d</string>
     <string name="transfer_export">Vie valitut</string>
     <string name="transfer_open">Valitse tuotava tiedosto</string>
     <string name="transfer_preview">Valitse tuotavat asetukset</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Tiedosto tallennettu</string>
     <string name="transfer_imported">Asetukset tuotu</string>
     <string name="transfer_invalid">Asetustiedosto on virheellinen tai sen muotoa ei tueta. Mitään ei tuotu.</string>
-    <string name="transfer_unsafe">Tarkista, sisältävätkö tallennettu teksti ja palvelinosoitteet API-avaimia tai kirjautumistietoja, tai poista valinta kyseisistä osioista.</string>
     <string name="transfer_export_error">Valittujen asetusten vienti epäonnistui. Tarkista asetukset ja tiedoston tallennuspaikka.</string>
     <string name="transfer_import_error">Tiedostoa ei voitu lukea. Yritä valita se uudelleen.</string>
     <string name="transfer_save_error">Tuotuja asetuksia ei voitu tallentaa.</string>

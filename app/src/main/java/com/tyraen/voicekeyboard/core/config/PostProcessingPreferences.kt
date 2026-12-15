@@ -38,7 +38,7 @@ data class PostProcessingPreferences(
          */
         private val OPENAI_STYLE_HOSTS = setOf(
             "api.openai.com", "openrouter.ai", "api.groq.com", "api.mistral.ai",
-            "api.together.xyz", "api.deepseek.com"
+            "api.together.xyz", "api.deepseek.com", ApiEndpoint.GEMINI_HOST
         )
         private const val ANTHROPIC_HOST = "api.anthropic.com"
 
@@ -90,7 +90,7 @@ data class PostProcessingPreferences(
             "For example, 'си ди точка эс эс эйч' → 'cd .ssh'; " +
             "'нано пробел авторайст кейс' → 'nano authorized_keys'. " +
             "A spoken space between parts of a known filename does not necessarily mean a shell argument separator. " +
-            "Interpret the intent and output ONLY the resulting shell command(s), one per line. " +
+            "Output only one command on one line, without line breaks or control characters. " +
             "Do not add explanations, comments, or markdown formatting. Do not wrap in code blocks."
 
         const val DEFAULT_PROMPT_SUFFIX = "Output ONLY the resulting text, no explanations."
@@ -156,12 +156,21 @@ data class PostProcessingPreferences(
     fun resolvedEndpoint(): String =
         ApiEndpoint.complete(endpoint, defaultPath(provider)).ifBlank { defaultEndpoint(provider) }
 
+    /** A queued prompt may only use the credentials and destination still approved now. */
+    internal fun permitsRequest(snapshot: PostProcessingPreferences): Boolean {
+        if (!enabled || !snapshot.enabled || provider != snapshot.provider ||
+            apiKey.isBlank() || apiKey != snapshot.apiKey) return false
+        val current = resolvedEndpoint().toHttpUrlOrNull() ?: return false
+        return current == snapshot.resolvedEndpoint().toHttpUrlOrNull()
+    }
+
     fun usesDirectOpenAi(): Boolean =
         provider == PROVIDER_OPENAI && resolvedEndpoint().toHttpUrlOrNull()?.host == "api.openai.com"
 
     fun defaultModel(): String = when {
         provider == PROVIDER_CLAUDE -> DEFAULT_CLAUDE_MODEL
         usesDirectOpenAi() -> OPENAI_LUNA_MODEL
+        ApiEndpoint.isGemini(resolvedEndpoint()) -> ProviderPresets.GEMINI_MODEL
         else -> DEFAULT_OPENAI_COMPATIBLE_MODEL
     }
 
@@ -175,6 +184,7 @@ data class PostProcessingPreferences(
      */
     fun resolvedTranslateModel(): String {
         if (translateModel.isNotBlank()) return translateModel
+        if (ApiEndpoint.isGemini(resolvedEndpoint())) return resolvedModel()
         val ownApi = endpoint.isBlank() ||
             ApiEndpoint.hostOf(resolvedEndpoint()) == ApiEndpoint.hostOf(defaultEndpoint(provider))
         return if (ownApi || model.isBlank()) defaultTranslateModel(provider) else model

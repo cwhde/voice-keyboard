@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Загрузка обновления… %d%%</string>
     <string name="update_download_failed">Ошибка загрузки</string>
     <string name="update_download_failed_message">Не удалось загрузить обновление. Попробуйте позже.</string>
+    <string name="update_verification_failed">Не удалось проверить подлинность обновления. Установка остановлена.</string>
     <string name="update_cancel">Отмена</string>
     <string name="update_open_browser">Открыть в браузере</string>
     <string name="update_check">Проверить обновления</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение к интернету.</string>
     <string name="settings_get_api_key">Бесплатный ключ Groq → console.groq.com</string>
     <string name="settings_get_api_key_alt">API-ключ Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">API-ключ Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Используйте API-ключ выбранного сервиса распознавания. Готовый профиль подставляет адрес и модель.</string>
     <string name="about_project">GitHub — О проекте</string>
     <string name="link_copied">Ссылка скопирована</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Терминал</string>
     <string name="pp_terminal_visible">Показать кнопку терминала</string>
     <string name="pp_terminal_visible_hint">Преобразует голосовой ввод в команды терминала. Полезно для работы с SSH.</string>
+    <string name="terminal_review">Проверьте текст перед вставкой</string>
+    <string name="terminal_insert_blocked">В терминал можно вставить только одну строку обычного текста без управляющих символов.</string>
     <string name="pp_open_settings">Постобработка (необязательно)</string>
     <string name="settings_postprocessing_hint">Для улучшения текста ключ настраивается отдельно. Распознавание работает и без постобработки.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Сменить клавиатуру</string>
     <string name="settings_saved">Настройки сохранены.</string>
     <string name="test_status_set_key">Сначала укажите API-ключ и нажмите «%1$s»</string>
-    <string name="test_status_recording">Запись… нажмите «Стоп и распознать», когда закончите</string>
+    <string name="test_status_recording">Запись… нажмите «Стоп и распознать», когда закончите\nЧерез минуту пробная запись отменится.</string>
+    <string name="test_cancelled">Пробная запись отменена. Аудио не отправлено.</string>
     <string name="test_status_failed">Запись не удалась</string>
     <string name="test_status_success">Готово</string>
     <string name="test_status_no_speech">Речь не распознана. Попробуйте говорить громче.</string>
@@ -200,6 +205,10 @@
     <string name="transfer_connections">Распознавание и постобработка</string>
     <string name="transfer_connections_hint">Профили, адреса серверов, модели, языки диктовки и промпты</string>
     <string name="transfer_privacy">Ключи API в файл не входят. Любой, у кого есть этот файл JSON, может его прочитать. Храните его в безопасном месте.</string>
+    <string name="transfer_include_keys">Включить ключи API</string>
+    <string name="transfer_keys_warning">Ключи API для распознавания и постобработки сохранятся в файле JSON без шифрования. Любой, кто получит файл, сможет использовать ключи. Сохраните его на устройстве в папке без синхронизации.</string>
+    <string name="transfer_import_keys">В файле есть ключи API. При импорте все профили и текущие ключи будут заменены данными из файла. Записи в очереди прежних профилей больше нельзя будет отправить.</string>
+    <string name="transfer_profile_number">Профиль распознавания №%1$d</string>
     <string name="transfer_export">Экспортировать выбранное</string>
     <string name="transfer_open">Выбрать файл для импорта</string>
     <string name="transfer_preview">Выберите, что импортировать</string>
@@ -212,7 +221,7 @@
     <string name="transfer_exported">Файл сохранён</string>
     <string name="transfer_imported">Настройки импортированы</string>
     <string name="transfer_invalid">Файл настроек повреждён или его формат не поддерживается. Ничего не импортировано.</string>
-    <string name="transfer_unsafe">Проверьте, нет ли в сохранённом тексте и адресах серверов ключей API или других учётных данных, либо снимите отметки с этих разделов.</string>
+    <string name="transfer_unsafe_field">Проверьте поле «%1$s». Возможно, в нём есть сохранённый ключ API или неподдерживаемый адрес. Исправьте поле или снимите отметку с этого раздела.</string>
     <string name="transfer_export_error">Не удалось экспортировать выбранные настройки. Проверьте сами настройки и место сохранения файла.</string>
     <string name="transfer_import_error">Не удалось прочитать файл. Попробуйте выбрать его ещё раз.</string>
     <string name="transfer_save_error">Не удалось сохранить импортированные настройки.</string>

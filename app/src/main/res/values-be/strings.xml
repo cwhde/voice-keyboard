@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Спампоўка абнаўлення… %d%%</string>
     <string name="update_download_failed">Памылка спампоўкі</string>
     <string name="update_download_failed_message">Не ўдалося спампаваць абнаўленне. Паспрабуйце пазней.</string>
+    <string name="update_verification_failed">Не ўдалося праверыць сапраўднасць абнаўлення. Усталяванне спынена.</string>
     <string name="update_cancel">Скасаваць</string>
     <string name="update_open_browser">Адкрыць у браўзеры</string>
     <string name="update_check">Праверыць абнаўленні</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Не ўдалося праверыць абнаўленні. Праверце падключэнне да інтэрнэту.</string>
     <string name="settings_get_api_key">Бясплатны ключ Groq → console.groq.com</string>
     <string name="settings_get_api_key_alt">Ключ API Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Ключ API Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Выкарыстоўвайце API-ключ выбранага сэрвісу распазнавання. Гатовы профіль падстаўляе адрас і мадэль.</string>
     <string name="about_project">GitHub — Пра праект</string>
     <string name="link_copied">Спасылка скапіравана</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Тэрмінал</string>
     <string name="pp_terminal_visible">Паказаць кнопку тэрмінала</string>
     <string name="pp_terminal_visible_hint">Пераўтварае галасавы ўвод у каманды тэрмінала. Карысна для працы з SSH.</string>
+    <string name="terminal_review">Праверце тэкст перад устаўкай</string>
+    <string name="terminal_insert_blocked">У тэрмінал можна ўставіць толькі адзін радок звычайнага тэксту без кіравальных сімвалаў.</string>
     <string name="pp_open_settings">Постапрацоўка (неабавязкова)</string>
     <string name="settings_postprocessing_hint">Для паляпшэння тэксту ключ наладжваецца асобна. Распазнаванне працуе і без постапрацоўкі.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Змяніць клавіятуру</string>
     <string name="settings_saved">Налады захаваныя.</string>
     <string name="test_status_set_key">Спачатку ўвядзіце API-ключ і націсніце «%1$s»</string>
-    <string name="test_status_recording">Запіс… націсніце «Спыніць і распазнаць», калі скончыце</string>
+    <string name="test_status_recording">Запіс… націсніце «Спыніць і распазнаць», калі скончыце\nПраз хвіліну пробны запіс будзе скасаваны.</string>
+    <string name="test_cancelled">Пробны запіс скасаваны. Аўдыя не адпраўлена.</string>
     <string name="test_status_failed">Запіс не ўдаўся</string>
     <string name="test_status_success">Гатова</string>
     <string name="test_status_no_speech">Маўленне не распазнана. Паспрабуйце гаварыць гучней.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Распазнаванне і постапрацоўка</string>
     <string name="transfer_connections_hint">Профілі, адрасы сервераў, мадэлі, мовы дыктоўкі і промпты</string>
     <string name="transfer_privacy">Ключы API ў файл не ўваходзяць. Кожны, у каго ёсць гэты файл JSON, можа яго прачытаць. Захоўвайце яго ў бяспечным месцы.</string>
+    <string name="transfer_include_keys">Уключыць ключы API</string>
+    <string name="transfer_keys_warning">Гэты незашыфраваны файл JSON будзе змяшчаць ключы API для профіляў распазнавання і постапрацоўкі. Любы, хто мае доступ да файла, зможа скарыстацца ключамі. Захавайце файл на прыладзе ў папцы, якая не сінхранізуецца.</string>
+    <string name="transfer_import_keys">Гэты файл змяшчае ключы API. Пры імпарце ўсе бягучыя профілі і ключы будуць заменены профілямі і ключамі з файла. Запісы ў чарзе для ранейшых профіляў больш нельга будзе адправіць.</string>
+    <string name="transfer_unsafe_field">Праверце, ці няма ў полі «%1$s» захаванага ключа API або URL-адраса, які не падтрымліваецца. Змяніце змесціва поля або зніміце адзнаку з адпаведнага раздзела.</string>
+    <string name="transfer_profile_number">Профіль распазнавання № %1$d</string>
     <string name="transfer_export">Экспартаваць выбранае</string>
     <string name="transfer_open">Выбраць файл для імпарту</string>
     <string name="transfer_preview">Выберыце, што імпартаваць</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Файл захаваны</string>
     <string name="transfer_imported">Налады імпартаваны</string>
     <string name="transfer_invalid">Файл налад пашкоджаны або яго фармат не падтрымліваецца. Нічога не імпартавана.</string>
-    <string name="transfer_unsafe">Праверце, ці няма ў захаваным тэксце і адрасах сервераў ключоў API або іншых уліковых даных, ці зніміце адзнакі з гэтых раздзелаў.</string>
     <string name="transfer_export_error">Не ўдалося экспартаваць выбраныя налады. Праверце налады і месца захавання файла.</string>
     <string name="transfer_import_error">Не ўдалося прачытаць файл. Паспрабуйце выбраць яго яшчэ раз.</string>
     <string name="transfer_save_error">Не ўдалося захаваць імпартаваныя налады.</string>

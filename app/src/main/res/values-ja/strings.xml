@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">アップデートをダウンロード中… %d%%</string>
     <string name="update_download_failed">ダウンロード失敗</string>
     <string name="update_download_failed_message">アップデートをダウンロードできませんでした。後でもう一度お試しください。</string>
+    <string name="update_verification_failed">アップデートを検証できなかったため、インストールを中止しました。</string>
     <string name="update_cancel">キャンセル</string>
     <string name="update_open_browser">ブラウザで開く</string>
     <string name="update_check">アップデートを確認</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">アップデートを確認できませんでした。インターネット接続を確認してください。</string>
     <string name="settings_get_api_key">無料のGroqキー → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral API キー → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini API キー → Google AI Studio</string>
     <string name="settings_provider_hint">選択した音声サービスの API キーを使用してください。プリセットでアドレスとモデルが入力されます。</string>
     <string name="about_project">GitHub — プロジェクトについて</string>
     <string name="link_copied">リンクをコピーしました</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">ターミナル</string>
     <string name="pp_terminal_visible">ターミナルモードボタンを表示</string>
     <string name="pp_terminal_visible_hint">音声入力をシェルコマンドに変換します。SSH/ターミナル作業に便利です。</string>
+    <string name="terminal_review">挿入前に内容を確認</string>
+    <string name="terminal_insert_blocked">ターミナルには制御文字を含まない 1 行のプレーンテキストのみ挿入できます。</string>
     <string name="pp_open_settings">後処理（任意）</string>
     <string name="settings_postprocessing_hint">テキスト修正用の API キーは別途設定します。音声認識は後処理なしでも利用できます。</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">キーボードを切り替える</string>
     <string name="settings_saved">設定を保存しました。</string>
     <string name="test_status_set_key">先にAPIキーを入力して「%1$s」を押してください</string>
-    <string name="test_status_recording">録音中… 終わったら「停止して文字起こし」を押してください</string>
+    <string name="test_status_recording">録音中… 終わったら「停止して文字起こし」を押してください\n1 分後にテストはキャンセルされます。</string>
+    <string name="test_cancelled">テスト録音をキャンセルしました。音声は送信されていません。</string>
     <string name="test_status_failed">録音に失敗しました</string>
     <string name="test_status_success">成功</string>
     <string name="test_status_no_speech">音声が検出されませんでした。もっと大きな声で話してみてください。</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">音声認識と後処理</string>
     <string name="transfer_connections_hint">プロファイル、サーバーアドレス、モデル、音声入力の言語、プロンプト</string>
     <string name="transfer_privacy">API キーは含まれません。JSON ファイルを入手した人は誰でも内容を読めます。他人に見られない場所に保管してください。</string>
+    <string name="transfer_include_keys">API キーを含める</string>
+    <string name="transfer_keys_warning">この JSON ファイルは暗号化されず、音声認識プロファイルと後処理の API キーが含まれます。ファイルを入手した人は誰でもキーを使用できます。端末内の同期されないフォルダに保存してください。</string>
+    <string name="transfer_import_keys">このファイルには API キーが含まれています。インポートすると、すべてのプロファイルと現在の API キーがファイル内のものに置き換わります。以前のプロファイルで送信待ちの録音は送信できなくなります。</string>
+    <string name="transfer_unsafe_field">「%1$s」に保存済みの API キーや未対応の URL が含まれていないか確認してください。この欄を編集するか、該当する項目の選択を解除してください。</string>
+    <string name="transfer_profile_number">音声認識プロファイル %1$d</string>
     <string name="transfer_export">選択した項目をエクスポート</string>
     <string name="transfer_open">インポートするファイルを選択</string>
     <string name="transfer_preview">インポートする項目を選択</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">ファイルを保存しました</string>
     <string name="transfer_imported">設定をインポートしました</string>
     <string name="transfer_invalid">設定ファイルが無効か、形式がサポートされていません。何もインポートされませんでした。</string>
-    <string name="transfer_unsafe">保存済みのテキストやサーバーアドレスに API キーや認証情報が含まれていないか確認するか、該当する項目の選択を解除してください。</string>
     <string name="transfer_export_error">選択した設定をエクスポートできませんでした。設定とファイルの保存先を確認してください。</string>
     <string name="transfer_import_error">ファイルを読み込めませんでした。もう一度ファイルを選んでください。</string>
     <string name="transfer_save_error">インポートした設定を保存できませんでした。</string>

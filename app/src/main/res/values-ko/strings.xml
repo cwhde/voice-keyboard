@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">업데이트 다운로드 중… %d%%</string>
     <string name="update_download_failed">다운로드 실패</string>
     <string name="update_download_failed_message">업데이트를 다운로드할 수 없습니다. 나중에 다시 시도하세요.</string>
+    <string name="update_verification_failed">업데이트를 확인할 수 없어 설치를 중단했습니다.</string>
     <string name="update_cancel">취소</string>
     <string name="update_open_browser">브라우저에서 열기</string>
     <string name="update_check">업데이트 확인</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">업데이트를 확인할 수 없습니다. 인터넷 연결을 확인하세요.</string>
     <string name="settings_get_api_key">무료 Groq 키 → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral API 키 → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini API 키 → Google AI Studio</string>
     <string name="settings_provider_hint">선택한 음성 서비스의 API 키를 사용하세요. 프리셋은 주소와 모델을 채워 줍니다.</string>
     <string name="about_project">GitHub — 프로젝트 소개</string>
     <string name="link_copied">링크가 복사되었습니다</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">터미널</string>
     <string name="pp_terminal_visible">터미널 모드 버튼 표시</string>
     <string name="pp_terminal_visible_hint">음성 입력을 셸 명령어로 변환합니다. SSH/터미널 작업에 유용합니다.</string>
+    <string name="terminal_review">삽입하기 전에 확인하세요</string>
+    <string name="terminal_insert_blocked">터미널에는 제어 문자가 없는 일반 텍스트 한 줄만 삽입할 수 있습니다.</string>
     <string name="pp_open_settings">후처리 (선택 사항)</string>
     <string name="settings_postprocessing_hint">텍스트 수정을 위한 API 키는 별도로 설정합니다. 음성 인식은 후처리 없이도 작동합니다.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">키보드 전환</string>
     <string name="settings_saved">설정이 저장되었습니다.</string>
     <string name="test_status_set_key">먼저 API 키를 입력하고 «%1$s»을 누르세요</string>
-    <string name="test_status_recording">녹음 중… 끝나면 «중지 및 변환»을 누르세요</string>
+    <string name="test_status_recording">녹음 중… 끝나면 «중지 및 변환»을 누르세요\n1분 후에 테스트가 취소됩니다.</string>
+    <string name="test_cancelled">테스트 녹음이 취소되었습니다. 오디오는 전송되지 않았습니다.</string>
     <string name="test_status_failed">녹음에 실패했습니다</string>
     <string name="test_status_success">성공</string>
     <string name="test_status_no_speech">음성이 감지되지 않았습니다. 더 크게 말해 보세요.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">음성 인식 및 후처리</string>
     <string name="transfer_connections_hint">프로필, 서버 주소, 모델, 받아쓰기 언어 및 프롬프트</string>
     <string name="transfer_privacy">API 키는 제외됩니다. JSON 파일을 가진 사람은 누구나 내용을 읽을 수 있습니다. 다른 사람이 볼 수 없는 곳에 보관하세요.</string>
+    <string name="transfer_include_keys">API 키 포함</string>
+    <string name="transfer_keys_warning">이 JSON 파일은 암호화되지 않으며 음성 인식 프로필과 후처리에 사용하는 API 키가 포함됩니다. 파일을 가진 사람은 누구나 키를 사용할 수 있습니다. 기기에서 동기화되지 않는 폴더에 저장하세요.</string>
+    <string name="transfer_import_keys">이 파일에는 API 키가 포함되어 있습니다. 가져오면 모든 프로필과 현재 API 키가 파일에 있는 프로필과 키로 교체됩니다. 이전 프로필에서 전송 대기 중인 녹음은 더 이상 보낼 수 없습니다.</string>
+    <string name="transfer_unsafe_field">‘%1$s’에 저장된 API 키나 지원되지 않는 URL이 포함되어 있는지 확인하세요. 이 필드를 수정하거나 해당 섹션의 선택을 해제하세요.</string>
+    <string name="transfer_profile_number">음성 인식 프로필 %1$d</string>
     <string name="transfer_export">선택한 항목 내보내기</string>
     <string name="transfer_open">가져올 파일 선택</string>
     <string name="transfer_preview">가져올 항목 선택</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">파일을 저장했습니다</string>
     <string name="transfer_imported">설정을 가져왔습니다</string>
     <string name="transfer_invalid">설정 파일이 올바르지 않거나 지원되지 않습니다. 가져온 항목이 없습니다.</string>
-    <string name="transfer_unsafe">저장한 텍스트와 서버 주소에 API 키나 인증 정보가 포함되어 있는지 확인하거나 해당 항목의 선택을 해제하세요.</string>
     <string name="transfer_export_error">선택한 설정을 내보낼 수 없습니다. 설정과 파일을 저장할 위치를 확인하세요.</string>
     <string name="transfer_import_error">파일을 읽지 못했습니다. 다시 선택해 보세요.</string>
     <string name="transfer_save_error">가져온 설정을 저장하지 못했습니다.</string>

@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Güncelleme indiriliyor… %d%%</string>
     <string name="update_download_failed">İndirme başarısız</string>
     <string name="update_download_failed_message">Güncelleme indirilemedi. Daha sonra tekrar deneyin.</string>
+    <string name="update_verification_failed">Güncelleme doğrulanamadı. Yükleme durduruldu.</string>
     <string name="update_cancel">İptal</string>
     <string name="update_open_browser">Tarayıcıda aç</string>
     <string name="update_check">Güncellemeleri kontrol et</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Güncellemeler kontrol edilemedi. İnternet bağlantınızı kontrol edin.</string>
     <string name="settings_get_api_key">Ücretsiz Groq anahtarı → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral API anahtarı → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini API anahtarı → Google AI Studio</string>
     <string name="settings_provider_hint">Seçili konuşma sağlayıcısının API anahtarını kullanın. Hazır ayarlar adresi ve modeli doldurur.</string>
     <string name="about_project">GitHub — Proje hakkında</string>
     <string name="link_copied">Bağlantı kopyalandı</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminal</string>
     <string name="pp_terminal_visible">Terminal modu düğmesini göster</string>
     <string name="pp_terminal_visible_hint">Sesli girdiyi kabuk komutlarına dönüştürür. SSH/terminal çalışması için kullanışlıdır.</string>
+    <string name="terminal_review">Eklemeden önce kontrol edin</string>
+    <string name="terminal_insert_blocked">Terminale yalnızca kontrol karakteri içermeyen tek satırlık düz metin eklenebilir.</string>
     <string name="pp_open_settings">Son işleme (isteğe bağlı)</string>
     <string name="settings_postprocessing_hint">Metin düzenleme için API anahtarı ayrıca yapılandırılır. Konuşma tanıma, son işleme olmadan çalışır.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Klavye değiştir</string>
     <string name="settings_saved">Ayarlar kaydedildi.</string>
     <string name="test_status_set_key">Önce API anahtarını girip «%1$s» düğmesine dokunun</string>
-    <string name="test_status_recording">Kaydediliyor… bitince «Durdur ve dönüştür» düğmesine dokunun</string>
+    <string name="test_status_recording">Kaydediliyor… bitince «Durdur ve dönüştür» düğmesine dokunun\nTest bir dakika sonra iptal edilir.</string>
+    <string name="test_cancelled">Test kaydı iptal edildi. Ses gönderilmedi.</string>
     <string name="test_status_failed">Kayıt başarısız</string>
     <string name="test_status_success">Başarılı</string>
     <string name="test_status_no_speech">Konuşma algılanmadı. Daha yüksek sesle konuşmayı deneyin.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Konuşma tanıma ve son işleme</string>
     <string name="transfer_connections_hint">Profiller, sunucu adresleri, modeller, dikte dilleri ve istemler</string>
     <string name="transfer_privacy">API anahtarları dosyaya eklenmez. JSON dosyasına erişen herkes içeriğini okuyabilir. Dosyayı gizli tutun.</string>
+    <string name="transfer_include_keys">API anahtarlarını dahil et</string>
+    <string name="transfer_keys_warning">Şifrelenmemiş bu JSON dosyası, konuşma tanıma profillerinin ve son işlemenin API anahtarlarını içerecek. Dosyaya erişen herkes bu anahtarları kullanabilir. Dosyayı cihazınızda eşitlenmeyen bir klasöre kaydedin.</string>
+    <string name="transfer_import_keys">Bu dosya API anahtarları içeriyor. İçe aktardığınızda tüm profillerin ve mevcut anahtarların yerini dosyadakiler alacak. Eski profillerde gönderilmeyi bekleyen kayıtlar artık gönderilemez.</string>
+    <string name="transfer_unsafe_field">“%1$s” alanında kayıtlı bir API anahtarı veya desteklenmeyen bir URL olup olmadığını kontrol edin. Bu alanı düzenleyin veya ilgili bölümün seçimini kaldırın.</string>
+    <string name="transfer_profile_number">Konuşma tanıma profili %1$d</string>
     <string name="transfer_export">Seçilenleri dışa aktar</string>
     <string name="transfer_open">İçe aktarılacak dosyayı seç</string>
     <string name="transfer_preview">İçe aktarılacakları seçin</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Dosya kaydedildi</string>
     <string name="transfer_imported">Ayarlar içe aktarıldı</string>
     <string name="transfer_invalid">Ayar dosyası geçersiz veya desteklenmiyor. Hiçbir ayar içe aktarılmadı.</string>
-    <string name="transfer_unsafe">Kayıtlı metinde ve sunucu adreslerinde API anahtarı veya kimlik bilgileri olup olmadığını kontrol edin ya da bu bölümlerin seçimini kaldırın.</string>
     <string name="transfer_export_error">Seçilen ayarlar dışa aktarılamadı. Ayarlarınızı ve dosyayı kaydettiğiniz konumu kontrol edin.</string>
     <string name="transfer_import_error">Dosya okunamadı. Dosyayı yeniden seçmeyi deneyin.</string>
     <string name="transfer_save_error">İçe aktarılan ayarlar kaydedilemedi.</string>

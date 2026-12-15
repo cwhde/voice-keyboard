@@ -51,6 +51,7 @@ class SelectedTextActionsPanel(
     private val editorInfo: () -> EditorInfo?,
     private val editorSession: () -> Long?,
     private val allowed: () -> Boolean,
+    private val isTerminalTarget: () -> Boolean,
     private val onNotice: (String) -> Unit
 ) {
     companion object {
@@ -383,6 +384,13 @@ class SelectedTextActionsPanel(
                     store.loadPostProcessingVocabulary(), store.loadVocabulary())
                 val prompt = SelectedTextActionPrompts.build(action, captured.text, prefs, instruction, vocabulary)
                 val model = if (action == SelectedTextAction.TRANSLATE) prefs.resolvedTranslateModel() else null
+                if (!store.loadPostProcessing().permitsRequest(prefs)) {
+                    screen = Screen.CHOOSE
+                    preferences = null
+                    loadPreferences()
+                    notice(R.string.text_actions_failed)
+                    return@launch
+                }
                 val result = ServiceLocator.postProcessingClient.process(prompt, prefs, model).getOrThrow()
                 if (result.isBlank()) {
                     screen = Screen.CHOOSE
@@ -418,6 +426,10 @@ class SelectedTextActionsPanel(
     private fun applyResult() {
         val captured = source ?: return
         val result = replacement ?: return
+        if (isTerminalTarget() && !TerminalInput.canInsert(result)) {
+            notice(R.string.terminal_insert_blocked)
+            return
+        }
         if (!canApply()) {
             selectionChanged = true
             notice(R.string.text_actions_selection_changed)
@@ -453,6 +465,10 @@ class SelectedTextActionsPanel(
 
     private fun undo() {
         val captured = source ?: return
+        if (isTerminalTarget() && !TerminalInput.canInsert(captured.text)) {
+            notice(R.string.terminal_insert_blocked)
+            return
+        }
         if (!canUndo()) {
             notice(R.string.text_actions_selection_changed)
             return

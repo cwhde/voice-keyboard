@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Pobieranie aktualizacji… %d%%</string>
     <string name="update_download_failed">Pobieranie nie powiodło się</string>
     <string name="update_download_failed_message">Nie udało się pobrać aktualizacji. Spróbuj ponownie później.</string>
+    <string name="update_verification_failed">Nie udało się zweryfikować aktualizacji. Instalacja została zatrzymana.</string>
     <string name="update_cancel">Anuluj</string>
     <string name="update_open_browser">Otwórz w przeglądarce</string>
     <string name="update_check">Sprawdź aktualizacje</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem.</string>
     <string name="settings_get_api_key">Darmowy klucz Groq → console.groq.com</string>
     <string name="settings_get_api_key_alt">Klucz API Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Klucz API Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Użyj klucza API wybranego dostawcy rozpoznawania mowy. Profile uzupełniają adres i model.</string>
     <string name="about_project">GitHub — O projekcie</string>
     <string name="link_copied">Link skopiowany</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminal</string>
     <string name="pp_terminal_visible">Pokaż przycisk trybu terminala</string>
     <string name="pp_terminal_visible_hint">Zamienia mowę na polecenia terminala. Przydatne do pracy z SSH.</string>
+    <string name="terminal_review">Sprawdź przed wstawieniem</string>
+    <string name="terminal_insert_blocked">W terminalu można wstawić tylko jeden wiersz zwykłego tekstu bez znaków sterujących.</string>
     <string name="pp_open_settings">Przetwarzanie tekstu (opcjonalne)</string>
     <string name="settings_postprocessing_hint">Klucz API do poprawiania tekstu ustawia się osobno. Rozpoznawanie mowy działa bez przetwarzania tekstu.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Zmień klawiaturę</string>
     <string name="settings_saved">Ustawienia zapisane.</string>
     <string name="test_status_set_key">Najpierw wpisz klucz API i naciśnij „%1$s”</string>
-    <string name="test_status_recording">Nagrywanie… naciśnij „Zatrzymaj i transkrybuj”, gdy skończysz</string>
+    <string name="test_status_recording">Nagrywanie… naciśnij „Zatrzymaj i transkrybuj”, gdy skończysz\nTest zostanie anulowany po minucie.</string>
+    <string name="test_cancelled">Anulowano nagrywanie próbne. Nie wysłano dźwięku.</string>
     <string name="test_status_failed">Nagrywanie nie powiodło się</string>
     <string name="test_status_success">Gotowe</string>
     <string name="test_status_no_speech">Nie wykryto mowy. Spróbuj mówić głośniej.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Rozpoznawanie mowy i przetwarzanie końcowe</string>
     <string name="transfer_connections_hint">Profile, adresy serwerów, modele, języki dyktowania i prompty</string>
     <string name="transfer_privacy">Klucze API są pomijane. Każdy, kto ma ten plik JSON, może go odczytać. Przechowuj go w bezpiecznym miejscu.</string>
+    <string name="transfer_include_keys">Dołącz klucze API</string>
+    <string name="transfer_keys_warning">Ten niezaszyfrowany plik JSON będzie zawierał klucze API profili rozpoznawania mowy i przetwarzania końcowego. Każdy, kto ma dostęp do pliku, może użyć tych kluczy. Zapisz plik na urządzeniu poza synchronizowanymi folderami.</string>
+    <string name="transfer_import_keys">Ten plik zawiera klucze API. Import zastąpi wszystkie profile i obecne klucze danymi z pliku. Oczekujących nagrań z poprzednich profili nie będzie już można wysłać.</string>
+    <string name="transfer_unsafe_field">Sprawdź, czy pole „%1$s” zawiera zapisany klucz API lub nieobsługiwany adres URL. Zmień zawartość pola lub odznacz odpowiednią sekcję.</string>
+    <string name="transfer_profile_number">Profil rozpoznawania mowy %1$d</string>
     <string name="transfer_export">Eksportuj wybrane</string>
     <string name="transfer_open">Wybierz plik do importu</string>
     <string name="transfer_preview">Wybierz, co zaimportować</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Zapisano plik</string>
     <string name="transfer_imported">Zaimportowano ustawienia</string>
     <string name="transfer_invalid">Plik ustawień jest nieprawidłowy lub jego format nie jest obsługiwany. Niczego nie zaimportowano.</string>
-    <string name="transfer_unsafe">Sprawdź, czy zapisany tekst i adresy serwerów zawierają klucze API lub dane logowania, albo odznacz te sekcje.</string>
     <string name="transfer_export_error">Nie udało się wyeksportować wybranych ustawień. Sprawdź ustawienia i miejsce zapisu pliku.</string>
     <string name="transfer_import_error">Nie udało się odczytać pliku. Spróbuj wybrać go ponownie.</string>
     <string name="transfer_save_error">Nie udało się zapisać zaimportowanych ustawień.</string>

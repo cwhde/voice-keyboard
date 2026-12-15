@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">अपडेट डाउनलोड हो रहा है… %d%%</string>
     <string name="update_download_failed">डाउनलोड विफल</string>
     <string name="update_download_failed_message">अपडेट डाउनलोड नहीं हो सका। बाद में पुनः प्रयास करें।</string>
+    <string name="update_verification_failed">अपडेट की पुष्टि नहीं हो सकी। इंस्टॉलेशन रोक दिया गया।</string>
     <string name="update_cancel">रद्द करें</string>
     <string name="update_open_browser">ब्राउज़र में खोलें</string>
     <string name="update_check">अपडेट जाँचें</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">अपडेट की जाँच नहीं हो सकी। अपना इंटरनेट कनेक्शन जाँचें।</string>
     <string name="settings_get_api_key">मुफ़्त Groq कुंजी → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral API कुंजी → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini API कुंजी → Google AI Studio</string>
     <string name="settings_provider_hint">चुने गए वाक् सेवा प्रदाता की API कुंजी इस्तेमाल करें। प्रीसेट पता और मॉडल भर देते हैं।</string>
     <string name="about_project">GitHub — परियोजना के बारे में</string>
     <string name="link_copied">लिंक कॉपी किया गया</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">टर्मिनल</string>
     <string name="pp_terminal_visible">टर्मिनल मोड बटन दिखाएं</string>
     <string name="pp_terminal_visible_hint">वॉइस इनपुट को शेल कमांड में बदलता है। SSH/टर्मिनल काम के लिए उपयोगी।</string>
+    <string name="terminal_review">डालने से पहले जाँचें</string>
+    <string name="terminal_insert_blocked">टर्मिनल में केवल एक पंक्ति का सादा टेक्स्ट डालें। इसमें कंट्रोल वर्ण नहीं होने चाहिए।</string>
     <string name="pp_open_settings">पोस्ट-प्रोसेसिंग (वैकल्पिक)</string>
     <string name="settings_postprocessing_hint">टेक्स्ट सुधारने की API कुंजी अलग से सेट होती है। वाक् पहचान पोस्ट-प्रोसेसिंग के बिना भी काम करती है।</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">कीबोर्ड बदलें</string>
     <string name="settings_saved">सेटिंग सहेजी गईं।</string>
     <string name="test_status_set_key">पहले API कुंजी दर्ज करें और «%1$s» दबाएँ</string>
-    <string name="test_status_recording">रिकॉर्डिंग… पूरा होने पर «रोकें और ट्रांसक्राइब करें» दबाएँ</string>
+    <string name="test_status_recording">रिकॉर्डिंग… पूरा होने पर «रोकें और ट्रांसक्राइब करें» दबाएँ\nएक मिनट बाद परीक्षण रद्द हो जाएगा।</string>
+    <string name="test_cancelled">परीक्षण रिकॉर्डिंग रद्द कर दी गई। ऑडियो नहीं भेजा गया।</string>
     <string name="test_status_failed">रिकॉर्डिंग विफल रही</string>
     <string name="test_status_success">सफल</string>
     <string name="test_status_no_speech">कोई आवाज़ नहीं मिली। ज़ोर से बोलकर देखें।</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">वाक् पहचान और पोस्ट-प्रोसेसिंग</string>
     <string name="transfer_connections_hint">प्रोफ़ाइल, सर्वर के पते, मॉडल, डिक्टेशन की भाषाएँ और प्रॉम्प्ट</string>
     <string name="transfer_privacy">फ़ाइल में API कुंजियाँ शामिल नहीं हैं। जिसके पास यह JSON फ़ाइल है, वह इसे पढ़ सकता है। इसे सुरक्षित जगह पर रखें।</string>
+    <string name="transfer_include_keys">API कुंजियाँ शामिल करें</string>
+    <string name="transfer_keys_warning">इस JSON फ़ाइल में वाक् पहचान प्रोफ़ाइलों और पोस्ट-प्रोसेसिंग की API कुंजियाँ बिना एन्क्रिप्शन के सहेजी जाएँगी। जिसके पास यह फ़ाइल होगी, वह इन कुंजियों का इस्तेमाल कर सकेगा। फ़ाइल को अपने डिवाइस पर ऐसे फ़ोल्डर में सहेजें जो सिंक न होता हो।</string>
+    <string name="transfer_import_keys">इस फ़ाइल में API कुंजियाँ हैं। आयात करने पर सभी मौजूदा प्रोफ़ाइल और कुंजियों की जगह फ़ाइल में मौजूद प्रोफ़ाइल और कुंजियाँ आ जाएँगी। पुरानी प्रोफ़ाइल की कतार में मौजूद रिकॉर्डिंग फिर नहीं भेजी जा सकेंगी।</string>
+    <string name="transfer_unsafe_field">जाँचें कि “%1$s” फ़ील्ड में कोई सहेजी गई API कुंजी या असमर्थित URL तो नहीं है। इस फ़ील्ड को बदलें या संबंधित सेक्शन का चयन हटा दें।</string>
+    <string name="transfer_profile_number">वाक् पहचान प्रोफ़ाइल %1$d</string>
     <string name="transfer_export">चुने गए सेक्शन निर्यात करें</string>
     <string name="transfer_open">आयात करने के लिए फ़ाइल चुनें</string>
     <string name="transfer_preview">चुनें कि क्या आयात करना है</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">फ़ाइल सहेजी गई</string>
     <string name="transfer_imported">सेटिंग्स आयात की गईं</string>
     <string name="transfer_invalid">सेटिंग्स फ़ाइल अमान्य है या इसका फ़ॉर्मैट समर्थित नहीं है। कुछ भी आयात नहीं किया गया।</string>
-    <string name="transfer_unsafe">जाँचें कि सहेजे गए टेक्स्ट और सर्वर के पतों में API कुंजियाँ या लॉगिन की जानकारी तो नहीं है, या उन सेक्शन का चयन हटा दें।</string>
     <string name="transfer_export_error">चुनी गई सेटिंग्स निर्यात नहीं की जा सकीं। अपनी सेटिंग्स और फ़ाइल सहेजने की जगह जाँचें।</string>
     <string name="transfer_import_error">फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनकर देखें।</string>
     <string name="transfer_save_error">आयात की गई सेटिंग्स सहेजी नहीं जा सकीं।</string>

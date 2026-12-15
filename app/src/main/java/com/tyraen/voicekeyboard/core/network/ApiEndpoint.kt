@@ -19,12 +19,20 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * both when saving and when resolving.
  */
 object ApiEndpoint {
+    internal const val GEMINI_HOST = "generativelanguage.googleapis.com"
     private val PUBLIC_API_HOSTS = setOf(
         "api.openai.com", "api.groq.com", "api.anthropic.com", "api.mistral.ai",
-        "openrouter.ai", "eu.openrouter.ai", "api.deepseek.com", "api.together.xyz"
+        "openrouter.ai", "eu.openrouter.ai", "api.deepseek.com", "api.together.xyz", GEMINI_HOST
     )
 
     internal fun isKnownProviderHost(host: String) = host.trimEnd('.') in PUBLIC_API_HOSTS
+
+    /** Compare the actual recipients after each form has resolved its own default address. */
+    internal fun sameOrigin(first: String, second: String): Boolean {
+        val a = first.toHttpUrlOrNull() ?: return false
+        val b = second.toHttpUrlOrNull() ?: return false
+        return a.scheme == b.scheme && a.host == b.host && a.port == b.port
+    }
 
     /** Custom HTTP(S) servers can explicitly opt out of bearer authentication. */
     fun supportsKeylessSpeech(endpoint: String): Boolean {
@@ -35,6 +43,9 @@ object ApiEndpoint {
     /** A complete chat URL opts into audio-in-chat; base URLs still use Whisper by default. */
     fun usesChatCompletions(url: String): Boolean =
         pathOf(url).trimEnd('/').endsWith("/chat/completions")
+
+    fun isGemini(url: String): Boolean =
+        complete(url, "").toHttpUrlOrNull()?.host?.trimEnd('.') == GEMINI_HOST
 
     /** OpenRouter's public API hosts, including a scheme-less address while editing settings. */
     fun isOpenRouter(url: String): Boolean =
@@ -48,6 +59,10 @@ object ApiEndpoint {
         if (url.isEmpty()) return ""
         if (!url.contains("://")) url = "https://$url"
         if (url.contains('?') || url.contains('#')) return url
+        // Google's OpenAI base URL uses chat completions for both audio and text.
+        if (defaultPath.isNotEmpty() && pathOf(url) == "/v1beta/openai" &&
+            url.toHttpUrlOrNull()?.host?.trimEnd('.') == GEMINI_HOST
+        ) return "$url/chat/completions"
         return if (pathOf(url).endsWith("/v1")) url + defaultPath else url
     }
 
@@ -57,20 +72,15 @@ object ApiEndpoint {
      * A server on the phone itself (localhost, 127.x) is left out: nothing leaves the device.
      */
     fun isUnencrypted(url: String): Boolean {
-        if (!url.trim().startsWith("http://", ignoreCase = true)) return false
-        val host = hostOf(url)
-        return host != "localhost" && !host.startsWith("127.")
+        val address = complete(url, "").toHttpUrlOrNull()
+            ?: return url.trim().startsWith("http://", ignoreCase = true)
+        if (address.scheme != "http") return false
+        val host = address.host
+        return host != "localhost" && EndpointConnectivityPolicy.literalAddress(host)?.isLoopbackAddress != true
     }
 
     /** Host part of the URL, lowercased, without credentials or port; "" when there is none. */
-    fun hostOf(url: String): String {
-        val afterScheme = url.trim().substringAfter("://", "")
-        if (afterScheme.isEmpty()) return ""
-        return afterScheme
-            .substringBefore('/').substringBefore('?').substringBefore('#')
-            .substringAfterLast('@').substringBefore(':')
-            .lowercase()
-    }
+    fun hostOf(url: String): String = url.toHttpUrlOrNull()?.host.orEmpty()
 
     /** Path part of the URL ("/api/v1"), without query or fragment; "" when there is none. */
     fun pathOf(url: String): String {

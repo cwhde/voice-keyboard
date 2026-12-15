@@ -1,10 +1,30 @@
 package com.tyraen.voicekeyboard.core.config
 
+import com.tyraen.voicekeyboard.core.network.ApiEndpoint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProviderPresetsTest {
+
+    @Test fun `speech and text keys stay only on their own preset origin`() {
+        for (presets in listOf(ProviderPresets.speechToText, ProviderPresets.postProcessing)) {
+            for (current in presets) for (next in presets) {
+                assertEquals(current.name == next.name, ApiEndpoint.sameOrigin(current.endpoint, next.endpoint))
+            }
+        }
+        val gemini = ApiEndpoint.complete("generativelanguage.googleapis.com/v1beta/openai", "/chat/completions")
+        assertTrue(ApiEndpoint.sameOrigin(gemini, ProviderPresets.GEMINI_ENDPOINT))
+    }
+
+    @Test fun `changing format can change the recipient behind an empty address`() {
+        val claude = PostProcessingPreferences(provider = PostProcessingPreferences.PROVIDER_CLAUDE)
+        val openAi = claude.copy(provider = PostProcessingPreferences.PROVIDER_OPENAI)
+        assertFalse(ApiEndpoint.sameOrigin(claude.resolvedEndpoint(), openAi.resolvedEndpoint()))
+        assertTrue(ApiEndpoint.sameOrigin(claude.resolvedEndpoint(), "https://api.anthropic.com:443/v1"))
+        assertFalse(ApiEndpoint.sameOrigin("https://custom.example/messages", claude.resolvedEndpoint()))
+    }
 
     @Test fun `a preset is recognised by host regardless of path or scheme`() {
         assertEquals(0, ProviderPresets.indexOf(ProviderPresets.speechToText, "https://api.groq.com/openai/v1/audio/transcriptions"))
@@ -56,7 +76,10 @@ class ProviderPresetsTest {
     }
 
     @Test fun `every preset address is a complete request path for its dialect`() {
-        ProviderPresets.speechToText.forEach { assertTrue(it.name, it.endpoint.endsWith("/audio/transcriptions")) }
+        ProviderPresets.speechToText.forEach {
+            val expected = if (it.name == "Google Gemini") "/chat/completions" else "/audio/transcriptions"
+            assertTrue(it.name, it.endpoint.endsWith(expected))
+        }
         ProviderPresets.postProcessing.forEach { p ->
             val expected = if (p.provider == PostProcessingPreferences.PROVIDER_CLAUDE) "/messages" else "/chat/completions"
             assertTrue(p.name, p.endpoint.endsWith(expected))

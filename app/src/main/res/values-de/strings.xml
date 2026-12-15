@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Update wird heruntergeladen… %d%%</string>
     <string name="update_download_failed">Download fehlgeschlagen</string>
     <string name="update_download_failed_message">Das Update konnte nicht heruntergeladen werden. Versuchen Sie es später erneut.</string>
+    <string name="update_verification_failed">Das Update konnte nicht verifiziert werden. Die Installation wurde gestoppt.</string>
     <string name="update_cancel">Abbrechen</string>
     <string name="update_open_browser">Im Browser öffnen</string>
     <string name="update_check">Nach Updates suchen</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Updates konnten nicht geprüft werden. Überprüfen Sie Ihre Internetverbindung.</string>
     <string name="settings_get_api_key">Kostenloser Groq-Schlüssel → console.groq.com</string>
     <string name="settings_get_api_key_alt">Mistral-API-Schlüssel → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Gemini-API-Schlüssel → Google AI Studio</string>
     <string name="settings_provider_hint">Verwende einen API-Schlüssel des gewählten Sprachanbieters. Voreinstellungen tragen Adresse und Modell ein.</string>
     <string name="about_project">GitHub — Über das Projekt</string>
     <string name="link_copied">Link kopiert</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminal</string>
     <string name="pp_terminal_visible">Terminal-Modus-Taste anzeigen</string>
     <string name="pp_terminal_visible_hint">Wandelt Spracheingabe in Shell-Befehle um. Nützlich für SSH-/Terminal-Arbeit.</string>
+    <string name="terminal_review">Vor dem Einfügen prüfen</string>
+    <string name="terminal_insert_blocked">Im Terminal kann nur eine Zeile Klartext ohne Steuerzeichen eingefügt werden.</string>
     <string name="pp_open_settings">Nachbearbeitung (optional)</string>
     <string name="settings_postprocessing_hint">Für die Textüberarbeitung wird der API-Schlüssel separat eingerichtet. Spracherkennung funktioniert auch ohne Nachbearbeitung.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Tastatur wechseln</string>
     <string name="settings_saved">Einstellungen gespeichert.</string>
     <string name="test_status_set_key">Zuerst den API-Schlüssel eingeben und auf „%1$s“ tippen</string>
-    <string name="test_status_recording">Aufnahme… tippen Sie auf „Stopp und transkribieren“, wenn Sie fertig sind</string>
+    <string name="test_status_recording">Aufnahme… tippen Sie auf „Stopp und transkribieren“, wenn Sie fertig sind\nDer Test wird nach einer Minute abgebrochen.</string>
+    <string name="test_cancelled">Testaufnahme abgebrochen. Es wurden keine Audiodaten gesendet.</string>
     <string name="test_status_failed">Aufnahme fehlgeschlagen</string>
     <string name="test_status_success">Erfolgreich</string>
     <string name="test_status_no_speech">Keine Sprache erkannt. Versuchen Sie, lauter zu sprechen.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Spracherkennung und Nachbearbeitung</string>
     <string name="transfer_connections_hint">Profile, Serveradressen, Modelle, Diktiersprachen und Prompts</string>
     <string name="transfer_privacy">API-Schlüssel werden nicht exportiert. Jeder, der die JSON-Datei hat, kann sie lesen. Bewahren Sie sie vertraulich auf.</string>
+    <string name="transfer_include_keys">API-Schlüssel einschließen</string>
+    <string name="transfer_keys_warning">Die unverschlüsselte JSON-Datei enthält die API-Schlüssel für die Spracherkennungsprofile und die Nachbearbeitung. Wer Zugriff auf die Datei hat, kann die Schlüssel verwenden. Speichern Sie die Datei lokal in einem Ordner, der nicht synchronisiert wird.</string>
+    <string name="transfer_import_keys">Diese Datei enthält API-Schlüssel. Beim Import werden alle bisherigen Profile und Schlüssel durch die aus der Datei ersetzt. Ausstehende Aufnahmen der bisherigen Profile können danach nicht mehr gesendet werden.</string>
+    <string name="transfer_unsafe_field">Prüfen Sie das Feld „%1$s“ auf einen gespeicherten API-Schlüssel oder eine nicht unterstützte URL. Bearbeiten Sie das Feld oder wählen Sie den zugehörigen Abschnitt ab.</string>
+    <string name="transfer_profile_number">Spracherkennungsprofil %1$d</string>
     <string name="transfer_export">Auswahl exportieren</string>
     <string name="transfer_open">Datei zum Importieren wählen</string>
     <string name="transfer_preview">Auswahl für den Import</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">Datei gespeichert</string>
     <string name="transfer_imported">Einstellungen importiert</string>
     <string name="transfer_invalid">Die Einstellungsdatei ist ungültig oder wird nicht unterstützt. Es wurde nichts importiert.</string>
-    <string name="transfer_unsafe">Prüfen Sie die gespeicherten Texte und Serveradressen auf API-Schlüssel oder Zugangsdaten, oder wählen Sie die betroffenen Abschnitte ab.</string>
     <string name="transfer_export_error">Die ausgewählten Einstellungen konnten nicht exportiert werden. Prüfen Sie die Einstellungen und den Speicherort der Datei.</string>
     <string name="transfer_import_error">Die Datei konnte nicht gelesen werden. Wählen Sie sie erneut aus.</string>
     <string name="transfer_save_error">Die importierten Einstellungen konnten nicht gespeichert werden.</string>

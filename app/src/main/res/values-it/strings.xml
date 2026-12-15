@@ -63,6 +63,7 @@
     <string name="update_downloading_progress">Download dell\'aggiornamento… %d%%</string>
     <string name="update_download_failed">Download fallito</string>
     <string name="update_download_failed_message">Impossibile scaricare l\'aggiornamento. Riprova più tardi.</string>
+    <string name="update_verification_failed">Impossibile verificare l’aggiornamento. Installazione interrotta.</string>
     <string name="update_cancel">Annulla</string>
     <string name="update_open_browser">Apri nel browser</string>
     <string name="update_check">Controlla aggiornamenti</string>
@@ -70,6 +71,7 @@
     <string name="update_check_failed">Impossibile verificare gli aggiornamenti. Controlla la connessione internet.</string>
     <string name="settings_get_api_key">Chiave Groq gratuita → console.groq.com</string>
     <string name="settings_get_api_key_alt">Chiave API Mistral → console.mistral.ai</string>
+    <string name="settings_get_api_key_gemini">Chiave API di Gemini → Google AI Studio</string>
     <string name="settings_provider_hint">Usa una chiave API del servizio di riconoscimento scelto. I profili compilano indirizzo e modello.</string>
     <string name="about_project">GitHub — Informazioni sul progetto</string>
     <string name="link_copied">Link copiato</string>
@@ -113,6 +115,8 @@
     <string name="pp_terminal">Terminale</string>
     <string name="pp_terminal_visible">Mostra pulsante modalità terminale</string>
     <string name="pp_terminal_visible_hint">Converte l\'input vocale in comandi shell. Utile per il lavoro SSH/terminale.</string>
+    <string name="terminal_review">Controlla prima di inserire</string>
+    <string name="terminal_insert_blocked">Nel terminale puoi inserire solo una riga di testo semplice senza caratteri di controllo.</string>
     <string name="pp_open_settings">Post-elaborazione (facoltativa)</string>
     <string name="settings_postprocessing_hint">La chiave API per migliorare il testo va configurata separatamente. Il riconoscimento vocale funziona anche senza post-elaborazione.</string>
 
@@ -164,7 +168,8 @@
     <string name="keyboard_switch">Cambia tastiera</string>
     <string name="settings_saved">Impostazioni salvate.</string>
     <string name="test_status_set_key">Inserisci prima la chiave API e tocca «%1$s»</string>
-    <string name="test_status_recording">Registrazione… tocca «Ferma e trascrivi» quando hai finito</string>
+    <string name="test_status_recording">Registrazione… tocca «Ferma e trascrivi» quando hai finito\nIl test viene annullato dopo un minuto.</string>
+    <string name="test_cancelled">Registrazione di prova annullata. Nessun audio inviato.</string>
     <string name="test_status_failed">Registrazione non riuscita</string>
     <string name="test_status_success">Riuscito</string>
     <string name="test_status_no_speech">Nessun parlato rilevato. Prova a parlare più forte.</string>
@@ -200,6 +205,11 @@
     <string name="transfer_connections">Riconoscimento e post-elaborazione</string>
     <string name="transfer_connections_hint">Profili, indirizzi dei server, modelli, lingue di dettatura e prompt</string>
     <string name="transfer_privacy">Le chiavi API sono escluse. Chiunque abbia il file JSON può leggerlo. Conservalo in un luogo privato.</string>
+    <string name="transfer_include_keys">Includi le chiavi API</string>
+    <string name="transfer_keys_warning">Questo file JSON non è crittografato e conterrà le chiavi API dei profili di riconoscimento vocale e della post-elaborazione. Chiunque abbia il file potrà usare le chiavi. Salvalo sul dispositivo, fuori dalle cartelle sincronizzate.</string>
+    <string name="transfer_import_keys">Questo file contiene chiavi API. L’importazione sostituirà tutti i profili e le chiavi attuali con quelli del file. Le registrazioni in attesa dei profili precedenti non potranno più essere inviate.</string>
+    <string name="transfer_unsafe_field">Controlla se il campo «%1$s» contiene una chiave API salvata o un URL non supportato. Modifica il campo o deseleziona la sezione corrispondente.</string>
+    <string name="transfer_profile_number">Profilo di riconoscimento vocale %1$d</string>
     <string name="transfer_export">Esporta selezione</string>
     <string name="transfer_open">Scegli il file da importare</string>
     <string name="transfer_preview">Scegli cosa importare</string>
@@ -212,7 +222,6 @@
     <string name="transfer_exported">File salvato</string>
     <string name="transfer_imported">Impostazioni importate</string>
     <string name="transfer_invalid">Il file delle impostazioni non è valido o il formato non è supportato. Non è stato importato nulla.</string>
-    <string name="transfer_unsafe">Controlla se il testo salvato e gli indirizzi dei server contengono chiavi API o credenziali, oppure deseleziona le sezioni interessate.</string>
     <string name="transfer_export_error">Impossibile esportare le impostazioni selezionate. Controlla le impostazioni e la posizione in cui stai salvando il file.</string>
     <string name="transfer_import_error">Impossibile leggere il file. Prova a selezionarlo di nuovo.</string>
     <string name="transfer_save_error">Impossibile salvare le impostazioni importate.</string>

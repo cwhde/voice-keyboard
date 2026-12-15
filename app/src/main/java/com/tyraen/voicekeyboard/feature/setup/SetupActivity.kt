@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -19,6 +20,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.ViewCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.app.ServiceLocator
 import com.tyraen.voicekeyboard.core.config.PreferenceStore
@@ -35,6 +38,8 @@ import com.tyraen.voicekeyboard.core.locale.TranscriptionLocale
 import com.tyraen.voicekeyboard.core.network.ApiEndpoint
 import com.tyraen.voicekeyboard.core.logging.DiagnosticLog
 import com.tyraen.voicekeyboard.core.logging.FaultCapture
+import com.tyraen.voicekeyboard.core.ui.ApiKeyField
+import com.tyraen.voicekeyboard.core.ui.IconActionButton
 import com.tyraen.voicekeyboard.core.ui.LinkOpener
 import com.tyraen.voicekeyboard.feature.audio.MicrophoneCaptureSession
 import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingActivity
@@ -46,10 +51,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.*
 import java.text.NumberFormat
 
+/** Retain the whole draft together across rotation without putting keys into saved instance state. */
+internal class RecognitionFormModel : ViewModel() {
+    var draft: Bundle? = null
+}
+
 class SetupActivity : AppCompatActivity() {
 
     companion object {
-        private const val RECOGNITION_FORM_STATE = "recognition_form"
         private const val PROFILE_DIALOG_STATE = "profile_dialog"
         private const val AUDIO_UPLOAD_FORMAT_STATE = "audioUploadFormat"
         private const val COLOR_OK = "#4CAF50"
@@ -87,6 +96,7 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var txtOpenRouterModel: TextView
     private lateinit var switchNoApiKey: CompoundButton
     private lateinit var editApiKey: EditText
+    private lateinit var apiKeyField: ApiKeyField
     private lateinit var editEndpoint: EditText
     private lateinit var txtEndpointWarning: TextView
     private lateinit var editModel: EditText
@@ -116,7 +126,7 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var btnEnableKeyboard: Button
     private lateinit var btnSwitchKeyboard: Button
     private lateinit var btnTestRecord: Button
-    private lateinit var btnTestClear: Button
+    private lateinit var btnTestClear: IconActionButton
     private lateinit var btnApply: Button
     private lateinit var btnSaveLogs: Button
     private lateinit var btnShareLogs: Button
@@ -134,6 +144,8 @@ class SetupActivity : AppCompatActivity() {
     private var activeLanguage: String = ""
 
     private var capture: MicrophoneCaptureSession? = null
+    private var testTimeout: Job? = null
+    private var testDeadlineMs = 0L
     private val scope = MainScope()
 
     /** Position the code itself put the preset spinner at; its echo callback is ignored. */
@@ -146,6 +158,7 @@ class SetupActivity : AppCompatActivity() {
     private var preferencesLoaded = false
     private var preferencesLoad: Job? = null
     private var restoredRecognitionForm: Bundle? = null
+    private val recognitionForm by lazy { ViewModelProvider(this)[RecognitionFormModel::class.java] }
     private var restoredProfileDialog: Bundle? = null
     private lateinit var profiles: EndpointProfileControls
     private var lastLoadedPreferences: UserPreferences? = null
@@ -160,7 +173,8 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restoredRecognitionForm = savedInstanceState?.getBundle(RECOGNITION_FORM_STATE)
+        restoredRecognitionForm = recognitionForm.draft
+        recognitionForm.draft = null
         restoredProfileDialog = savedInstanceState?.getBundle(PROFILE_DIALOG_STATE)
         setContentView(R.layout.activity_setup)
         sections = SettingsSections(this, savedInstanceState)
@@ -184,8 +198,7 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         sections.saveState(outState)
-        val form = if (preferencesLoaded) captureRecognitionForm() else restoredRecognitionForm
-        if (form != null) outState.putBundle(RECOGNITION_FORM_STATE, form)
+        recognitionForm.draft = if (preferencesLoaded) captureRecognitionForm() else restoredRecognitionForm
         (profiles.saveDialogState() ?: restoredProfileDialog)?.let { outState.putBundle(PROFILE_DIALOG_STATE, it) }
         super.onSaveInstanceState(outState)
     }
@@ -202,6 +215,11 @@ class SetupActivity : AppCompatActivity() {
         if (requestCode == MicPermission.REQUEST_CODE) {
             scope.launch { MicPermission.recordResult(this@SetupActivity, preferenceStore, grantResults) }
         }
+    }
+
+    override fun onStop() {
+        capture?.let(::cancelTestRecording)
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -223,6 +241,7 @@ class SetupActivity : AppCompatActivity() {
         switchNoApiKey.isSaveEnabled = false
         editApiKey = findViewById(R.id.editApiKey)
         editEndpoint = findViewById(R.id.editEndpoint)
+        apiKeyField = ApiKeyField(editApiKey) { speechEndpoint() }
         txtEndpointWarning = findViewById(R.id.txtEndpointWarning)
         editModel = findViewById(R.id.editModel)
         editLanguage = findViewById(R.id.editLanguage)
@@ -284,6 +303,7 @@ class SetupActivity : AppCompatActivity() {
 
         setupLink(txtGetApiKey, "https://console.groq.com/keys")
         setupLink(txtGetApiKeyMistral, "https://console.mistral.ai/api-keys")
+        setupLink(findViewById(R.id.txtGetApiKeyGemini), "https://aistudio.google.com/apikey")
         setupLink(findViewById(R.id.txtGetApiKeyOpenRouter), "https://openrouter.ai/settings/keys")
         setupLink(findViewById(R.id.txtOpenRouterModels), "https://openrouter.ai/collections/speech-to-text-models")
         setupLink(txtGithub, "https://github.com/cwhde/voice-keyboard")
@@ -296,6 +316,7 @@ class SetupActivity : AppCompatActivity() {
             // Never restore a draft (especially a key) onto a newly imported connection.
             preferencesLoaded = false
             restoredRecognitionForm = null
+            recognitionForm.draft = null
             restoredProfileDialog = null
             clearValidation()
         }
@@ -330,8 +351,13 @@ class SetupActivity : AppCompatActivity() {
         }
 
         btnTestClear.setOnClickListener {
-            txtTestResult.text = ""
-            txtTestStatus.visibility = View.GONE
+            val session = capture
+            if (session != null) {
+                cancelTestRecording(session)
+            } else {
+                txtTestResult.text = ""
+                txtTestStatus.visibility = View.GONE
+            }
         }
 
         btnSaveLogs.setOnClickListener {
@@ -566,10 +592,11 @@ class SetupActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
+                apiKeyField.clearIfChanged()
                 txtEndpointWarning.isVisible = ApiEndpoint.isUnencrypted(s?.toString() ?: "")
                 if (txtEndpointWarning.isVisible) sections.setExpanded(R.id.btnRecognitionDetails, true)
                 refreshAuthControls()
-                updateOpenRouterHelp()
+                updateSpeechProviderHelp()
                 val pos = ProviderPresets.indexOf(ProviderPresets.speechToText, s?.toString() ?: "") + 1
                 if (spinnerSttPreset.selectedItemPosition != pos) {
                     presetPosSetByCode = pos
@@ -580,11 +607,11 @@ class SetupActivity : AppCompatActivity() {
         editModel.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) { updateOpenRouterHelp() }
+            override fun afterTextChanged(s: Editable?) { updateSpeechProviderHelp() }
         })
     }
 
-    private fun updateOpenRouterHelp() {
+    private fun updateSpeechProviderHelp() {
         val endpoint = ApiEndpoint.complete(editEndpoint.text.toString(), "")
         val openRouter = ApiEndpoint.isOpenRouter(endpoint)
         // Chat-audio accepts prompts and uses a different model catalog.
@@ -594,6 +621,7 @@ class SetupActivity : AppCompatActivity() {
         findViewById<View>(R.id.txtGetApiKeyOpenRouter).isVisible = openRouter
         findViewById<View>(R.id.txtGetApiKey).isVisible = host == "api.groq.com"
         findViewById<View>(R.id.txtGetApiKeyMistral).isVisible = host == "api.mistral.ai"
+        findViewById<View>(R.id.txtGetApiKeyGemini).isVisible = ApiEndpoint.isGemini(endpoint)
     }
 
     private fun chooseOpenRouterModel() {
@@ -668,8 +696,8 @@ class SetupActivity : AppCompatActivity() {
         val previousId = profiles.state?.activeId
         profiles.bind(saved)
         val active = saved.active
-        editApiKey.setText(active.apiKey)
         editEndpoint.setText(active.endpoint)
+        apiKeyField.load(active.apiKey, speechEndpoint(active.endpoint))
         switchNoApiKey.isChecked = active.authMode == SpeechAuthMode.NONE && ApiEndpoint.supportsKeylessSpeech(active.endpoint)
         editModel.setText(active.model)
         spinnerAudioUploadFormat.setSelection(active.audioUploadFormat.ordinal)
@@ -754,7 +782,7 @@ class SetupActivity : AppCompatActivity() {
         putString("profileId", active.id)
         if (!onlyEdits || hasConnectionDraft()) {
             putString("authMode", selectedAuthMode().name)
-            putString("apiKey", editApiKey.text.toString())
+            putString("apiKey", apiKeyField.valueFor())
             putString("endpoint", editEndpoint.text.toString())
             putString("model", editModel.text.toString())
             putString(AUDIO_UPLOAD_FORMAT_STATE, selectedAudioUploadFormat().storageValue)
@@ -775,8 +803,10 @@ class SetupActivity : AppCompatActivity() {
         form.getString("prompt")?.let { editPrompt.setText(it) }
         activeLanguage = form.getString("activeLanguage", activeLanguage)
         if (form.getString("profileId") == profiles.state?.activeId) {
-            form.getString("apiKey")?.let { editApiKey.setText(it) }
-            form.getString("endpoint")?.let { editEndpoint.setText(it) }
+            form.getString("endpoint")?.let { endpoint ->
+                editEndpoint.setText(endpoint)
+                apiKeyField.load(form.getString("apiKey").orEmpty(), speechEndpoint(endpoint))
+            }
             form.getString("authMode")?.let {
                 switchNoApiKey.isChecked = SpeechAuthMode.fromStorage(it) == SpeechAuthMode.NONE && switchNoApiKey.isVisible
             }
@@ -865,11 +895,9 @@ class SetupActivity : AppCompatActivity() {
 
         val session = MicrophoneCaptureSession(this)
         val started = session.beginForUpload(
-            format = prefs.audioUploadFormat,
+            format = prefs.effectiveAudioUploadFormat,
             onAmplitude = {},
-            onUnexpectedStop = {
-                if (capture === session) stopTestAndTranscribe(session)
-            }
+            onUnexpectedStop = { cancelTestRecording(session) }
         )
         if (!started) {
             session.release()
@@ -878,19 +906,51 @@ class SetupActivity : AppCompatActivity() {
         }
         capture = session
         testPreferences = prefs
+        val limitMs = 60_000L
+        testDeadlineMs = SystemClock.elapsedRealtime() + limitMs
+        testTimeout = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            delay(limitMs)
+            cancelTestRecording(session)
+        }
         refreshConnectionControls()
 
+        btnTestClear.setIconResource(R.drawable.ic_close)
+        btnTestClear.setActionLabel(getString(android.R.string.cancel))
         btnTestRecord.text = getString(R.string.test_stop)
         btnTestRecord.backgroundTintList = ContextCompat.getColorStateList(this, R.color.mic_transcribing)
         showTestStatus(getString(R.string.test_status_recording), Color.parseColor(COLOR_WARN))
     }
 
-    private fun stopTestAndTranscribe(session: MicrophoneCaptureSession) {
+    private fun detachTestRecording() {
         capture = null
-        val finalization = session.finalizeAsync()
-        session.release()
+        testTimeout?.cancel()
+        testTimeout = null
+        btnTestClear.setIconResource(R.drawable.ic_delete)
+        btnTestClear.setActionLabel(getString(R.string.test_clear))
         btnTestRecord.text = getString(R.string.test_record)
         btnTestRecord.backgroundTintList = ContextCompat.getColorStateList(this, R.color.mic_recording)
+    }
+
+    private fun cancelTestRecording(session: MicrophoneCaptureSession) {
+        // A late WAV callback or timeout belongs only to the session that registered it.
+        if (capture !== session) return
+        detachTestRecording()
+        session.release()
+        showTestStatus(getString(R.string.test_cancelled), Color.parseColor(COLOR_WARN))
+        finishTest()
+    }
+
+    /** Only the explicit Stop & Transcribe action may hand a recording to the speech client. */
+    private fun stopTestAndTranscribe(session: MicrophoneCaptureSession) {
+        if (capture !== session) return
+        // A queued tap can run before a delayed timeout callback when the main thread was busy.
+        if (SystemClock.elapsedRealtime() >= testDeadlineMs) {
+            cancelTestRecording(session)
+            return
+        }
+        detachTestRecording()
+        val finalization = session.finalizeAsync()
+        session.release()
 
         btnTestRecord.isEnabled = false
         showTestStatus(getString(R.string.status_transcribing), Color.GRAY)
@@ -933,14 +993,18 @@ class SetupActivity : AppCompatActivity() {
                 showTestStatus(getString(R.string.status_error, error.message), Color.parseColor(COLOR_ERROR))
             } finally {
                 finalization.cancel()
-                testPreferences = null
-                refreshConnectionControls()
-                if (reloadAfterTest && scope.isActive) {
-                    reloadAfterTest = false
-                    restoredRecognitionForm = captureRecognitionForm(onlyEdits = true)
-                    loadCurrentPreferences()
-                }
+                finishTest()
             }
+        }
+    }
+
+    private fun finishTest() {
+        testPreferences = null
+        refreshConnectionControls()
+        if (reloadAfterTest && scope.isActive) {
+            reloadAfterTest = false
+            restoredRecognitionForm = captureRecognitionForm(onlyEdits = true)
+            loadCurrentPreferences()
         }
     }
 
@@ -948,14 +1012,14 @@ class SetupActivity : AppCompatActivity() {
         AudioUploadFormat.entries.getOrNull(spinnerAudioUploadFormat.selectedItemPosition)
             ?: AudioUploadFormat.AUTO
 
+    private fun speechEndpoint(raw: String = editEndpoint.text.toString()): String =
+        ApiEndpoint.complete(raw, SpeechToTextClient.REQUEST_PATH).ifBlank { getString(R.string.default_endpoint) }
+
     private fun buildPreferences() = UserPreferences(
         endpointProfileId = checkNotNull(profiles.state).activeId,
         authMode = selectedAuthMode(),
-        apiKey = editApiKey.text.toString().trim(),
-        // A pasted base URL ("api.mistral.ai/v1") or a scheme-less one is completed here, and an
-        // empty field falls back to the default instead of saving an address that cannot work.
-        endpoint = ApiEndpoint.complete(editEndpoint.text.toString(), SpeechToTextClient.REQUEST_PATH)
-            .ifBlank { getString(R.string.default_endpoint) },
+        apiKey = apiKeyField.valueFor().trim(),
+        endpoint = speechEndpoint(),
         model = editModel.text.toString().trim(),
         languages = TranscriptionLocale.formatCodes(
             TranscriptionLocale.parseCodes(editLanguage.text.toString())
