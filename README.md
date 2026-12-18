@@ -191,7 +191,7 @@ To skip this prompt for all apps that open the window, turn on **Advanced settin
 
 The window returns one transcript even when a keyboard asks to split speech at pauses. The calling keyboard inserts the text.
 
-**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/rustemar/voice-keyboard/issues/24#issuecomment-7812257383).
+**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/cwhde/voice-keyboard/issues/24#issuecomment-7812257383).
 
 Apps with their own recognizer can bypass both routes. The service uses the language requested by the caller and returns the final transcript directly. It skips keyboard vocabulary, replacements, post-processing, recent context, clipboard delivery and delayed retries. Each session allows up to 45 seconds of recording and 45 seconds for the provider request. A pause ends recording automatically. The provider must be reachable. The service declines direct requests for segmented sessions. Neither route supports offline recognition, partial results or audio supplied by the caller.
 
