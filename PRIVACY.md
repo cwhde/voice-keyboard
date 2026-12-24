@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Voice Keyboard** is an [open-source Android keyboard](https://github.com/rustemar/voice-keyboard). It transcribes speech using a service you choose or a compatible server you run.
+**Voice Keyboard** is an [open-source Android keyboard](https://github.com/cwhde/voice-keyboard). It transcribes speech using a service you choose or a compatible server you run.
 
 _Last updated: 2026‑12‑23_
 
@@ -171,13 +171,13 @@ Selecting a preset fills in connection details locally. The keyboard connects to
 
 Every built-in address uses HTTPS. If you configure a plain `http://` address, your audio, text and any API key sent there travel unencrypted. The settings screen warns about plain HTTP except for localhost and loopback IP addresses.
 
-You can inspect the app’s [source code](https://github.com/rustemar/voice-keyboard/tree/main/app/src/main).
+You can inspect the app’s [source code](https://github.com/cwhde/voice-keyboard/tree/main/app/src/main).
 
 ## Updates
 
 The update check is **off by default**. The app asks once — on a launch after you have acknowledged the microphone notice — whether it may check GitHub for new versions, explaining that updates obtained this way come straight from the developer and are not reviewed by the app store you installed from; declining is remembered and the switch stays in settings under "Check GitHub for updates".
 
-While it is off, the app never contacts GitHub on its own. While it is on, it polls `https://api.github.com/repos/rustemar/voice-keyboard/releases?per_page=100` when you open the setup screen. The "Check for updates" button works either way, because pressing it is itself a deliberate request. If a newer release exists you are shown the changelog, told where the file comes from, and offered the choice to download the APK.
+While it is off, the app never contacts GitHub on its own. While it is on, it polls `https://api.github.com/repos/cwhde/voice-keyboard/releases?per_page=100` when you open the setup screen. The "Check for updates" button works either way, because pressing it is itself a deliberate request. If a newer release exists you are shown the changelog, told where the file comes from, and offered the choice to download the APK.
 
 Cancelling or losing the connection may leave a partial APK in the app’s private cache. A new tap on **Update** can request just the missing bytes from GitHub or reuse a complete cached file. Android can clear this cache. Downloading a different release clears the old update files. Each installation attempt checks the full file against the size and SHA-256 published by GitHub, then checks the package name, expected version, increasing version code and current signing certificates against the installed app. Only a verified APK is shared with the Android installer.
 
@@ -193,4 +193,4 @@ If this policy changes in a way that affects what data leaves your device, the c
 
 ## Contact
 
-Questions, concerns, or false‑positive reports: open an issue at <https://github.com/rustemar/voice-keyboard/issues> or email <hukutu4.eth@gmail.com>.
+Questions, concerns, or false‑positive reports: open an issue at <https://github.com/cwhde/voice-keyboard/issues> or email <hukutu4.eth@gmail.com>.
