@@ -1,8 +1,10 @@
 # Voice Keyboard
 
+[![Get it on Obtainium](https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/badges/get-on-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/cwhde/voice-keyboard)
+
 Voice Keyboard uses automatic speech recognition (ASR) so you can dictate messages, notes and searches in Android apps. Tap the microphone or hold it while speaking, then review the text right where you were typing. The keyboard is open source, runs on **Android 7.0+** and has no ads or analytics.
 
-[**Download the latest APK**](https://github.com/rustemar/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/rustemar/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](https://voice.rustemar.dev/#faq)
+[**Download the latest APK**](https://github.com/cwhde/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/cwhde/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](https://voice.rustemar.dev/#faq)
 
 Choose **Google Gemini**, **Groq** (the default), **OpenAI**, **Mistral** or **OpenRouter** with your own API key, or connect [your own speech server](#your-own-server). Text editing is optional. For example, you can dictate with Groq and translate with Gemini, or use Gemini for both.
 
@@ -208,7 +210,7 @@ To skip this prompt for all apps that open the window, turn on **Advanced settin
 
 The window returns one transcript even when a keyboard asks to split speech at pauses. The calling keyboard inserts the text.
 
-**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/rustemar/voice-keyboard/issues/24#issuecomment-7812257383).
+**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/cwhde/voice-keyboard/issues/24#issuecomment-7812257383).
 
 Apps with their own recognizer can bypass both routes. The service uses the language requested by the caller and returns the final transcript directly. It skips keyboard vocabulary, replacements, post-processing, recent context, clipboard delivery and delayed retries. Each session allows up to 45 seconds of recording and 45 seconds for the provider request. A pause ends recording automatically. The provider must be reachable. The service declines direct requests for segmented sessions. Neither route supports offline recognition, partial results or audio supplied by the caller.
 
@@ -217,8 +219,8 @@ Voice Keyboard declares Android’s `QUERY_ALL_PACKAGES` permission so the speec
 ## Installation and updates
 
 - **[F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/)** manages installation and updates through your F-Droid client. New releases can take longer to appear there.
-- **[GitHub Releases](https://github.com/rustemar/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Automatic checks are off by default. Use **Updates and about → Check for updates** to check GitHub manually. You choose whether to download the update.
-- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/rustemar/voice-keyboard`.
+- **[GitHub Releases](https://github.com/cwhde/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Automatic checks are off by default. Use **Updates and about → Check for updates** to check GitHub manually. You choose whether to download the update.
+- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/cwhde/voice-keyboard`.
 
 If an in-app download stops or you tap **Cancel**, choose **Update** again to resume it. Clearing the app cache or choosing a different release starts a fresh download. Before opening the Android installer, Voice Keyboard checks the APK size, SHA-256, package name, version and signing certificates. If verification fails, use the same distribution channel you installed from. Keep Play Protect enabled.
 
@@ -249,7 +251,7 @@ If an in-app download stops or you tap **Cancel**, choose **Update** again to re
 Use JDK 17 and Android SDK Platform 34. Set `ANDROID_HOME` to your SDK directory or specify `sdk.dir` in `local.properties`.
 
 ```bash
-git clone https://github.com/rustemar/voice-keyboard.git
+git clone https://github.com/cwhde/voice-keyboard.git
 cd voice-keyboard
 ./gradlew testDebugUnitTest assembleDebug
 ```
