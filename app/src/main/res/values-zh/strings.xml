@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="endpoint_profile_label">语音识别配置</string>
+    <string name="speech_route_primary">主要</string>
+    <string name="speech_route_backup">备用</string>
+    <string name="backup_profile_label">自动切换到备用配置</string>
+    <string name="backup_profile_off">关闭</string>
+    <string name="backup_profile_save_first">请先保存连接设置的更改。</string>
+    <string name="backup_profile_confirm">如果键盘无法连接到主服务器，系统会自动将录音和识别提示发送到备用服务器。服务提供商可能会收费。</string>
     <string name="endpoint_profile_default">默认</string>
     <string name="endpoint_profile_manage">管理配置</string>
     <string name="endpoint_profile_new">新建配置</string>
@@ -90,6 +96,14 @@
     <string name="pp_endpoint">API端点</string>
     <string name="pp_endpoint_hint">留空使用默认值，或粘贴您的提供商 URL（例如 https://openrouter.ai/api/v1，路径的其余部分会自动补全）</string>
     <string name="endpoint_unencrypted_warning">未加密（http）：发送到此地址的所有内容（包括 API 密钥）都可能在传输途中被截获。仅用于可信网络中自己的服务器。</string>
+    <string name="private_ca_title">私有证书颁发机构</string>
+    <string name="private_ca_choose">选择私有证书颁发机构（可选）</string>
+    <string name="private_ca_selected">私有 CA · %1$s</string>
+    <string name="private_ca_empty">未找到用户安装的有效 CA 证书。如果你的服务器使用私有 CA，请在 Android 设置中安装该 CA 的证书。</string>
+    <string name="private_ca_confirm">请核对指纹。此配置仅信任该 CA 来验证以下服务器的身份。\n%1$s</string>
+    <string name="private_ca_trust">信任此 CA</string>
+    <string name="private_ca_reset">使用系统 CA</string>
+    <string name="private_ca_invalid">此私有 CA 对该服务器无效</string>
     <string name="pp_model">模型</string>
     <string name="pp_model_hint">留空使用默认值。OpenRouter 等网关需要供应商前缀，例如 openai/gpt-4o-mini</string>
     <string name="pp_saved">设置已保存。</string>

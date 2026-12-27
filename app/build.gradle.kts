@@ -62,8 +62,8 @@ android {
         applicationId = "com.tyraen.voicekeyboard"
         minSdk = 24
         targetSdk = 34
-        versionCode = 91
-        versionName = "1.20.7"
+        versionCode = 92
+        versionName = "1.21.0"
     }
 
     signingConfigs {
@@ -173,6 +173,7 @@ dependencies {
     // so we can test parked-recording (de)serialization off-device.
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }
 

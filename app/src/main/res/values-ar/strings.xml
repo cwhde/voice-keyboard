@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="endpoint_profile_label">ملف تعريف التعرّف على الكلام</string>
+    <string name="speech_route_primary">أساسي</string>
+    <string name="speech_route_backup">احتياطي</string>
+    <string name="backup_profile_label">التبديل التلقائي إلى ملف تعريف احتياطي</string>
+    <string name="backup_profile_off">متوقف</string>
+    <string name="backup_profile_save_first">احفظ تغييرات إعدادات الاتصال أولًا.</string>
+    <string name="backup_profile_confirm">إذا تعذّر على لوحة المفاتيح الاتصال بالخادم الأساسي، فسترسل التسجيل وتلميحات التعرّف على الكلام تلقائيًا إلى الخادم الاحتياطي. قد يفرض مقدّم الخدمة رسومًا على ذلك.</string>
     <string name="endpoint_profile_default">الافتراضي</string>
     <string name="endpoint_profile_manage">إدارة ملفات التعريف</string>
     <string name="endpoint_profile_new">ملف تعريف جديد</string>
@@ -90,6 +96,14 @@
     <string name="pp_endpoint">نقطة نهاية API</string>
     <string name="pp_endpoint_hint">اتركه فارغاً للقيمة الافتراضية أو الصق عنوان URL لمزودك (مثل https://openrouter.ai/api/v1؛ تتم إضافة بقية المسار تلقائياً)</string>
     <string name="endpoint_unencrypted_warning">غير مشفّر (http): كل ما يُرسَل إلى هذا العنوان، بما في ذلك مفتاح API، يمكن اعتراضه في الطريق. استخدمه فقط لخادمك الخاص على شبكة تثق بها.</string>
+    <string name="private_ca_title">مرجع تصديق خاص</string>
+    <string name="private_ca_choose">اختيار مرجع تصديق خاص (اختياري)</string>
+    <string name="private_ca_selected">مرجع تصديق خاص · \u200E%1$s</string>
+    <string name="private_ca_empty">لم يتم العثور على شهادات مرجع تصديق صالحة أضافها المستخدم. إذا كان خادمك يستخدم مرجع تصديق خاصًا، فثبّت شهادته في إعدادات Android.</string>
+    <string name="private_ca_confirm">تحقّق من البصمة. سيثق هذا الملف بهذا المرجع وحده للتحقّق من هوية الخادم\n\u200E%1$s</string>
+    <string name="private_ca_trust">الوثوق بهذا المرجع</string>
+    <string name="private_ca_reset">استخدام مراجع النظام</string>
+    <string name="private_ca_invalid">مرجع التصديق الخاص غير صالح لهذا الخادم</string>
     <string name="pp_model">النموذج</string>
     <string name="pp_model_hint">اتركه فارغاً للقيمة الافتراضية. تتطلب البوابات مثل OpenRouter بادئة المورّد، مثل openai/gpt-4o-mini</string>
     <string name="pp_saved">تم حفظ الإعدادات.</string>

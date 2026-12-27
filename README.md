@@ -1,10 +1,8 @@
 # Voice Keyboard
 
-[![Get it on Obtainium](https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/badges/get-on-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/cwhde/voice-keyboard)
+Voice Keyboard uses automatic speech recognition (ASR) so you can dictate messages, notes and searches in Android apps. Tap the microphone or hold it while speaking, then review the text right where you were typing. The keyboard is open source, runs on **Android 7.0+** and has no ads or analytics.
 
-Dictate messages, notes and searches in Android apps. Tap the microphone or hold it while speaking, then review the text right where you were typing. Voice Keyboard is open source, runs on **Android 7.0+** and has no ads or analytics.
-
-[**Download the latest APK**](https://github.com/cwhde/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/cwhde/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](https://voice.rustemar.dev/#faq)
+[**Download the latest APK**](https://github.com/rustemar/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/rustemar/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](https://voice.rustemar.dev/#faq)
 
 Choose **Google Gemini**, **Groq** (the default), **OpenAI**, **Mistral** or **OpenRouter** with your own API key, or connect [your own speech server](#your-own-server). Text editing is optional. For example, you can dictate with Groq and translate with Gemini, or use Gemini for both.
 
@@ -116,15 +114,29 @@ Open **Connection and recognition details** and enter the **API Endpoint** and *
 - **Transcription API** — for servers such as Speaches or LocalAI, enter a base URL like `http://192.168.1.50:8000/v1`. Voice Keyboard appends `/audio/transcriptions`. For whisper.cpp, start its server with `--inference-path /v1/audio/transcriptions`.
 - **Chat Completions API** — for servers that accept OpenAI-style `input_audio` in chat messages, enter the full URL ending in `/chat/completions`. Voice Keyboard limits chat audio files to 25 MiB, including for Gemini.
 
+**Private HTTPS servers.** If your server uses a private certificate authority (CA), install its CA certificate in Android settings. Enter the custom HTTPS address and tap **Choose a private CA (optional)**. Compare the full SHA-256 fingerprint with a copy from your server administrator before you confirm. Only install a CA you trust. Other apps on the device may also use certificates installed in Android.
+
+The selected speech profile will trust only that CA for this host and port. The server certificate must still be valid for the name or IP address you enter. To go back to normal verification, tap the selected CA, choose **Use system CAs** and save. Changing the host, scheme or port clears the selection. After importing profiles, select the CA again on the receiving device.
+
 Enter your key and tap **Save and check key**. For a server without authentication, turn on **Use without an API key** and tap **Save and test connection**. This hides the key field and omits the authorization header. Turning it off restores any key saved in the profile.
 
 Keyboard dictation can reach a server running on the phone without a network connection. For a LAN or VPN server, use a local IP address or a hostname that resolves to one. Public endpoints require an internet connection validated by Android. Use HTTPS whenever possible. Plain HTTP exposes your audio and any API key to anyone who can intercept the connection.
 
 ### Saved speech profiles
 
-Open **Manage profiles → New profile** next to **Recognition profile**. Name the profile, then configure and save its connection. Tap the profile name to switch. Each profile keeps its endpoint, model, key, authentication mode and audio format. Dictation languages, the dictionary and text processing settings are shared.
+Open **Manage profiles → New profile** next to **Recognition profile**. Name the profile, then configure and save its connection. Tap the profile name to switch. Each profile keeps its endpoint, model, key, authentication mode, CA selection and audio format. Dictation languages, the dictionary and text processing settings are shared.
 
-Switching profiles leaves queued recordings with their original endpoint and model. Retries use the original profile’s current key and require the same endpoint and authentication mode. Finish pending recordings before deleting a profile.
+Switching the active profile does not redirect queued recordings. Retries use the current key for the profile assigned to the recording and require the same endpoint, authentication mode and CA selection. Finish pending recordings before changing the CA or deleting a profile.
+
+#### Automatic backup profile
+
+If you normally dictate through your own computer, you can have another provider take over when the computer is unreachable. Configure and save both profiles, select your usual one, then open **Automatic backup profile** and choose the other one. Check both destinations and tap **Turn on**. The backup provider can receive your audio and recognition hints automatically and may charge for them. Choose **Off** to disable this for the selected primary profile.
+
+- Each new keyboard dictation starts with the primary profile (green circle). If the keyboard cannot connect, it tries the backup (blue diamond). The status line shows which profile handled the recording. The connection check allows about three seconds for a direct connection.
+- A slow transcription, a rejected key, a certificate error or a server error keeps the recording with the same provider. Once an upload may have started, the keyboard never switches that recording to a different provider. If neither server can be reached, queued retries use the primary.
+- After a switch, the keyboard leaves sending the message to you even if you enabled automatic sending. Commands in terminals go to review.
+- The keyboard prepares one file for both profiles. If either needs WAV, both use WAV, which can increase data usage. Microphone tests and voice input requested by other apps use only the active profile.
+- Changing either server address, authentication mode or private CA clears the backup selection. After importing speech profiles, set up automatic backup again.
 
 ### Optional text provider
 
@@ -196,7 +208,7 @@ To skip this prompt for all apps that open the window, turn on **Advanced settin
 
 The window returns one transcript even when a keyboard asks to split speech at pauses. The calling keyboard inserts the text.
 
-**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/cwhde/voice-keyboard/issues/24#issuecomment-7812257383).
+**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. In the Voice Keyboard app, expand **Keyboard and appearance** to [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this works on GrapheneOS](https://github.com/rustemar/voice-keyboard/issues/24#issuecomment-7812257383).
 
 Apps with their own recognizer can bypass both routes. The service uses the language requested by the caller and returns the final transcript directly. It skips keyboard vocabulary, replacements, post-processing, recent context, clipboard delivery and delayed retries. Each session allows up to 45 seconds of recording and 45 seconds for the provider request. A pause ends recording automatically. The provider must be reachable. The service declines direct requests for segmented sessions. Neither route supports offline recognition, partial results or audio supplied by the caller.
 
@@ -205,8 +217,8 @@ Voice Keyboard declares Android’s `QUERY_ALL_PACKAGES` permission so the speec
 ## Installation and updates
 
 - **[F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/)** manages installation and updates through your F-Droid client. New releases can take longer to appear there.
-- **[GitHub Releases](https://github.com/cwhde/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Automatic checks are off by default. Use **Updates and about → Check for updates** to check GitHub manually. You choose whether to download the update.
-- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/cwhde/voice-keyboard`.
+- **[GitHub Releases](https://github.com/rustemar/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Automatic checks are off by default. Use **Updates and about → Check for updates** to check GitHub manually. You choose whether to download the update.
+- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/rustemar/voice-keyboard`.
 
 If an in-app download stops or you tap **Cancel**, choose **Update** again to resume it. Clearing the app cache or choosing a different release starts a fresh download. Before opening the Android installer, Voice Keyboard checks the APK size, SHA-256, package name, version and signing certificates. If verification fails, use the same distribution channel you installed from. Keep Play Protect enabled.
 
@@ -237,7 +249,7 @@ If an in-app download stops or you tap **Cancel**, choose **Update** again to re
 Use JDK 17 and Android SDK Platform 34. Set `ANDROID_HOME` to your SDK directory or specify `sdk.dir` in `local.properties`.
 
 ```bash
-git clone https://github.com/cwhde/voice-keyboard.git
+git clone https://github.com/rustemar/voice-keyboard.git
 cd voice-keyboard
 ./gradlew testDebugUnitTest assembleDebug
 ```

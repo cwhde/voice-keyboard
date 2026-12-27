@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="endpoint_profile_label">वाक् पहचान प्रोफ़ाइल</string>
+    <string name="speech_route_primary">मुख्य</string>
+    <string name="speech_route_backup">बैकअप</string>
+    <string name="backup_profile_label">अपने आप बैकअप प्रोफ़ाइल का इस्तेमाल</string>
+    <string name="backup_profile_off">बंद</string>
+    <string name="backup_profile_save_first">पहले कनेक्शन सेटिंग में किए गए बदलाव सहेजें।</string>
+    <string name="backup_profile_confirm">अगर कीबोर्ड मुख्य सर्वर से कनेक्ट नहीं हो पाता, तो वह रिकॉर्डिंग और वाक् पहचान के संकेत अपने आप बैकअप सर्वर को भेज देगा। प्रदाता इस सेवा के लिए शुल्क ले सकता है।</string>
     <string name="endpoint_profile_default">डिफ़ॉल्ट</string>
     <string name="endpoint_profile_manage">प्रोफ़ाइल प्रबंधित करें</string>
     <string name="endpoint_profile_new">नई प्रोफ़ाइल</string>
@@ -90,6 +96,14 @@
     <string name="pp_endpoint">API एंडपॉइंट</string>
     <string name="pp_endpoint_hint">डिफ़ॉल्ट के लिए खाली छोड़ें या अपने प्रदाता का URL पेस्ट करें (जैसे https://openrouter.ai/api/v1; पथ का बाकी हिस्सा स्वतः जुड़ जाता है)</string>
     <string name="endpoint_unencrypted_warning">एन्क्रिप्शन नहीं (http): इस पते पर भेजी गई हर चीज़, आपकी API कुंजी सहित, रास्ते में इंटरसेप्ट की जा सकती है। इसे केवल भरोसेमंद नेटवर्क पर अपने सर्वर के लिए इस्तेमाल करें।</string>
+    <string name="private_ca_title">निजी प्रमाणपत्र प्राधिकरण</string>
+    <string name="private_ca_choose">निजी प्रमाणपत्र प्राधिकरण चुनें (वैकल्पिक)</string>
+    <string name="private_ca_selected">निजी CA · %1$s</string>
+    <string name="private_ca_empty">उपयोगकर्ता द्वारा इंस्टॉल किया गया कोई मान्य CA प्रमाणपत्र नहीं मिला। अगर आपका सर्वर निजी CA का इस्तेमाल करता है, तो Android सेटिंग में उसका CA प्रमाणपत्र इंस्टॉल करें।</string>
+    <string name="private_ca_confirm">फ़िंगरप्रिंट मिलाएँ। इस प्रोफ़ाइल में नीचे दिए गए सर्वर की पहचान सत्यापित करने के लिए केवल इसी CA पर भरोसा किया जाएगा।\n%1$s</string>
+    <string name="private_ca_trust">इस CA पर भरोसा करें</string>
+    <string name="private_ca_reset">सिस्टम के CA इस्तेमाल करें</string>
+    <string name="private_ca_invalid">यह निजी CA इस सर्वर के लिए मान्य नहीं है</string>
     <string name="pp_model">मॉडल</string>
     <string name="pp_model_hint">डिफ़ॉल्ट के लिए खाली छोड़ें। OpenRouter जैसे गेटवे को विक्रेता उपसर्ग चाहिए, जैसे openai/gpt-4o-mini</string>
     <string name="pp_saved">सेटिंग्स सहेजी गईं.</string>
