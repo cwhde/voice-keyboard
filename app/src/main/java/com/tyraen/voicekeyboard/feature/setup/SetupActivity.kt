@@ -398,7 +398,7 @@ class SetupActivity : AppCompatActivity() {
         setupLink(findViewById(R.id.txtGetApiKeyGemini), "https://aistudio.google.com/apikey")
         setupLink(findViewById(R.id.txtGetApiKeyOpenRouter), "https://openrouter.ai/settings/keys")
         setupLink(findViewById(R.id.txtOpenRouterModels), "https://openrouter.ai/collections/speech-to-text-models")
-        setupLink(txtGithub, "https://github.com/rustemar/voice-keyboard")
+        setupLink(txtGithub, "https://github.com/cwhde/voice-keyboard")
     }
 
     private val transferSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->

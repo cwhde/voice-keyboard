@@ -24,7 +24,7 @@ object MicPermission {
         get() {
             val branch = if (BuildConfig.BUILD_TYPE == "localPreview")
                 "test-builds/keyboard-2-preview" else "main"
-            return "https://github.com/rustemar/voice-keyboard/blob/$branch/PRIVACY.md"
+            return "https://github.com/cwhde/voice-keyboard/blob/$branch/PRIVACY.md"
         }
 
     const val REQUEST_CODE = 100

@@ -21,8 +21,8 @@ and automatic updates if you used them before trying the preview.
 
 ## Archived preview downloads
 
-- [Alpha.3 APK, complete source ZIP and checksums](https://github.com/rustemar/voice-keyboard/releases/tag/preview-2.0.0-alpha.3)
-- [Alpha.1 APK, complete source ZIP and checksums](https://github.com/rustemar/voice-keyboard/releases/tag/preview-2.0.0-alpha.1)
+- [Alpha.3 APK, complete source ZIP and checksums](https://github.com/cwhde/voice-keyboard/releases/tag/preview-2.0.0-alpha.3)
+- [Alpha.1 APK, complete source ZIP and checksums](https://github.com/cwhde/voice-keyboard/releases/tag/preview-2.0.0-alpha.1)
 
 Use each preview's original source ZIP for that preview. The 2.0.0 release
 reuses only the [listed dependency files](tools/sources/files.tsv) from

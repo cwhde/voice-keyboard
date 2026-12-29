@@ -2,7 +2,7 @@ package com.tyraen.voicekeyboard.feature.update
 
 import org.json.JSONObject
 
-internal const val RELEASES = "https://github.com/rustemar/voice-keyboard/releases"
+internal const val RELEASES = "https://github.com/cwhde/voice-keyboard/releases"
 
 internal class ReleaseDetails(
     private val release: ReleaseVersion,
