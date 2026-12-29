@@ -1,6 +1,8 @@
 package com.tyraen.voicekeyboard.app
 
 import android.content.Context
+import com.tyraen.voicekeyboard.BuildConfig
+import com.tyraen.voicekeyboard.core.config.ConnectionChecks
 import com.tyraen.voicekeyboard.core.config.PreferenceStore
 import com.tyraen.voicekeyboard.core.network.ApiEndpoint
 import com.tyraen.voicekeyboard.core.network.ConnectivityMonitor
@@ -10,7 +12,9 @@ import com.tyraen.voicekeyboard.feature.ime.ParkedRecordingStore
 import com.tyraen.voicekeyboard.feature.ime.PendingTranscriptStore
 import com.tyraen.voicekeyboard.feature.ime.ProcessingQueue
 import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingClient
+import com.tyraen.voicekeyboard.feature.setup.LocalSpeechSupport
 import com.tyraen.voicekeyboard.feature.transcription.ChatCompletionsSpeechClient
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech
 import com.tyraen.voicekeyboard.feature.transcription.SpeechToTextClient
 import com.tyraen.voicekeyboard.feature.transcription.TranscriptionConfig
 import com.tyraen.voicekeyboard.feature.transcription.WhisperApiClient
@@ -32,12 +36,19 @@ object ServiceLocator {
 
     val recordingSounds: RecordingSoundPlayer by lazy { RecordingSoundPlayer(appContext) }
 
+    internal val expectsLocalEngine by lazy { LocalSpeechSupport.expectsEngine(appContext) }
+
+    val onDeviceSpeech: OnDeviceSpeech?
+        get() = if (expectsLocalEngine) appContext as? OnDeviceSpeech else null
+
     val speechToTextClient: SpeechToTextClient by lazy {
         val whisper = WhisperApiClient(httpClient)
         val chat = ChatCompletionsSpeechClient(httpClient)
         object : SpeechToTextClient {
-            private fun forEndpoint(endpoint: String) =
-                if (ApiEndpoint.usesChatCompletions(endpoint)) chat else whisper
+            private fun forEndpoint(endpoint: String): SpeechToTextClient {
+                require(endpoint != OnDeviceSpeech.ENDPOINT)
+                return if (ApiEndpoint.usesChatCompletions(endpoint)) chat else whisper
+            }
 
             override suspend fun transcribe(audioFile: File, config: TranscriptionConfig) =
                 forEndpoint(config.endpoint).transcribe(audioFile, config)
@@ -62,13 +73,18 @@ object ServiceLocator {
 
     /** Process-wide transcription engine. Survives IME view rebuilds so work is never orphaned. */
     val transcriptionQueue: ProcessingQueue by lazy {
+        val checks = if (BuildConfig.COMBINED_KEYBOARD) {
+            ConnectionChecks(appContext)
+        } else null
         ProcessingQueue(
             speechClient = speechToTextClient,
             postProcessingClient = postProcessingClient,
             store = parkedRecordingStore,
             connectivity = connectivityMonitor,
             preferenceStore = preferenceStore,
-            pendingTranscriptStore = pendingTranscriptStore
+            pendingTranscriptStore = pendingTranscriptStore,
+            onDeviceSpeech = onDeviceSpeech,
+            needsConnectionCheck = { checks?.needsCheck(it) == true }
         )
     }
 }

@@ -20,8 +20,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.ViewCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.app.ServiceLocator
 import com.tyraen.voicekeyboard.core.config.PreferenceStore
@@ -47,6 +49,7 @@ import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingActivity
 import com.tyraen.voicekeyboard.feature.transcription.SpeechToTextClient
 import com.tyraen.voicekeyboard.feature.transcription.TranscriptionConfig
 import com.tyraen.voicekeyboard.feature.transcription.WhisperPromptBuilder
+import com.tyraen.voicekeyboard.feature.update.UpdateChannel
 import com.tyraen.voicekeyboard.feature.vocabulary.VocabularyActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.*
@@ -60,12 +63,19 @@ internal class RecognitionFormModel : ViewModel() {
 class SetupActivity : AppCompatActivity() {
 
     companion object {
+        private const val EXTRA_SETUP_LOCAL = "setup_local_mode"
+
+        /** A shortcut may open a setup page, but cannot select a destination or start recording. */
+        internal fun modeSetup(context: Context, local: Boolean) =
+            Intent(context, SetupActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(EXTRA_SETUP_LOCAL, local)
+
         private const val PROFILE_DIALOG_STATE = "profile_dialog"
         private const val AUDIO_UPLOAD_FORMAT_STATE = "audioUploadFormat"
         private const val COLOR_OK = "#4CAF50"
         private const val COLOR_ERROR = "#EF4444"
         private const val COLOR_WARN = "#FBBF24"
-        private const val PRIVACY_URL = "https://github.com/cwhde/voice-keyboard/blob/main/PRIVACY.md"
 
         // A tap already admitted here must survive closing or recreating this activity. Keep all
         // keyboard-option writes, including Apply, ordered so an older form cannot undo a new tap.
@@ -103,22 +113,22 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var editModel: EditText
     private lateinit var editLanguage: EditText
     private lateinit var editPrompt: EditText
-    private lateinit var switchSavedActionsLeft: Switch
-    private lateinit var switchAutoRecord: Switch
+    private lateinit var switchSavedActionsLeft: CompoundButton
+    private lateinit var switchAutoRecord: CompoundButton
     private lateinit var switchKeepScreenOnWhileRecording: CompoundButton
-    private lateinit var switchRecordingSounds: Switch
-    private lateinit var switchMicrophoneHaptics: Switch
+    private lateinit var switchRecordingSounds: CompoundButton
+    private lateinit var switchMicrophoneHaptics: CompoundButton
     private lateinit var btnPreviewRecordingSounds: Button
-    private lateinit var switchReturnToPreviousKeyboard: Switch
-    private lateinit var switchSilenceAutoStop: Switch
-    private lateinit var switchAutoSendAfterSilence: Switch
+    private lateinit var switchReturnToPreviousKeyboard: CompoundButton
+    private lateinit var switchSilenceAutoStop: CompoundButton
+    private lateinit var switchAutoSendAfterSilence: CompoundButton
     private lateinit var seekSilenceAutoStopPause: SeekBar
     private lateinit var txtSilenceAutoStopPause: TextView
     private lateinit var txtSilenceAutoStopMin: TextView
     private lateinit var txtSilenceAutoStopMax: TextView
-    private lateinit var switchAddSpace: Switch
-    private lateinit var switchSingleWordStripPunct: Switch
-    private lateinit var switchUpdateCheck: Switch
+    private lateinit var switchAddSpace: CompoundButton
+    private lateinit var switchSingleWordStripPunct: CompoundButton
+    private lateinit var switchUpdateCheck: CompoundButton
     private lateinit var txtApiStatus: TextView
     private lateinit var txtTestResult: TextView
     private lateinit var txtTestStatus: TextView
@@ -139,6 +149,10 @@ class SetupActivity : AppCompatActivity() {
 
     private val preferenceStore: PreferenceStore get() = ServiceLocator.preferenceStore
     private val speechClient get() = ServiceLocator.speechToTextClient
+    private val serverTestAllowed get() = GuideMode.serverTestAllowed(
+        ServiceLocator.expectsLocalEngine, ServiceLocator.onDeviceSpeech?.localEnabled
+    )
+    private val updateChannel = UpdateChannel.forBuild(BuildConfig.BUILD_TYPE)
     private val releaseChecker get() = ServiceLocator.releaseChecker
 
     /** Remembered so editing the language list here doesn't reset the keyboard's current pick. */
@@ -168,6 +182,7 @@ class SetupActivity : AppCompatActivity() {
     private var validationJob: Job? = null
     private var testPreferences: UserPreferences? = null
     private var reloadAfterTest = false
+    private var guide: SetupGuide? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(InterfaceLanguageManager.applyTo(newBase))
@@ -178,7 +193,11 @@ class SetupActivity : AppCompatActivity() {
         restoredRecognitionForm = recognitionForm.draft
         recognitionForm.draft = null
         restoredProfileDialog = savedInstanceState?.getBundle(PROFILE_DIALOG_STATE)
-        setContentView(R.layout.activity_setup)
+        val guided = BuildConfig.BUILD_TYPE == "setupPreview" || BuildConfig.COMBINED_KEYBOARD
+        val header = if (guided) setSettingsContent(R.layout.activity_guided_setup) else {
+            setContentView(R.layout.activity_setup)
+            null
+        }
         sections = SettingsSections(this, savedInstanceState)
 
         bindViews()
@@ -191,27 +210,88 @@ class SetupActivity : AppCompatActivity() {
         setupLanguageSpinner()
         setupPresetSpinner()
         setupActions()
+        if (header != null) {
+            guide = SetupGuide(this, header, savedInstanceState, sections, ServiceLocator.onDeviceSpeech,
+                requestMic = ::requestGuideMic,
+                canContinue = ::guideCanContinue,
+                readProfiles = { preferenceStore.loadEndpointProfiles() },
+                leaveTest = { capture?.let(::cancelTestRecording) },
+                chooseServer = ::prepareServer,
+                hasDraft = ::hasGuideDraft,
+                untouchedServer = ::emptyServerDraft,
+                discardDraft = ::restoreSavedFields,
+                editingAllowed = ::connectionEditable)
+            setupGuidedFields()
+            DictationLanguageChips(editLanguage, findViewById(R.id.dictationLanguageHint))
+            val instructions = findViewById<TextView>(R.id.txtEnableInstructions)
+            instructions.text = instructions.text.toString().replace("Voice Keyboard", getString(R.string.app_name))
+            sections.onDiagnosticsClosed = { capture?.let(::cancelTestRecording) }
+            listOf(editEndpoint, editApiKey, editModel, editLanguage, editPrompt).forEach { field ->
+                field.doAfterTextChanged { refreshEditedConnection() }
+            }
+            spinnerAudioUploadFormat.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    refreshEditedConnection()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+        }
+        if (savedInstanceState == null) readSetupShortcut(intent)
         loadCurrentPreferences()
-        showMicDisclosureIfNeeded()
+        if (guide == null) showMicDisclosureIfNeeded()
         checkPendingCrashReport()
-        resolveUpdateConsent()
+        if (guide == null || (BuildConfig.COMBINED_KEYBOARD && updateChannel.allowsCheck(manual = false))) {
+            resolveUpdateConsent()
+        }
+    }
+
+    private var stopObservingMode: (() -> Unit)? = null
+
+    override fun onStart() {
+        super.onStart()
+        if (guide != null) {
+            stopObservingMode = ServiceLocator.onDeviceSpeech?.observeMode {
+                // In split screen the keyboard can switch modes without pausing this activity.
+                // Stop a server test before hiding its only Stop and Cancel controls.
+                if (!serverTestAllowed) capture?.let(::cancelTestRecording)
+                guide?.refreshMode()
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshKeyboardStatus()
+        if (!serverTestAllowed) capture?.let(::cancelTestRecording)
+        guide?.refreshMode()
+        refreshGuideMic()
+    }
+
+    private fun refreshGuideMic() {
+        val ui = guide ?: return
+        scope.launch { ui.refreshMic(preferenceStore.isMicDisclosureAccepted()) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         sections.saveState(outState)
+        guide?.saveState(outState)
         recognitionForm.draft = if (preferencesLoaded) captureRecognitionForm() else restoredRecognitionForm
         (profiles.saveDialogState() ?: restoredProfileDialog)?.let { outState.putBundle(PROFILE_DIALOG_STATE, it) }
         super.onSaveInstanceState(outState)
     }
 
+    private var setupShortcut: Boolean? = null
+
+    private fun readSetupShortcut(source: Intent?) {
+        setupShortcut = source?.takeIf { it.hasExtra(EXTRA_SETUP_LOCAL) }
+            ?.getBooleanExtra(EXTRA_SETUP_LOCAL, false)
+        source?.removeExtra(EXTRA_SETUP_LOCAL)
+    }
+
     /** singleTop: the cog re-enters this instance, so pick up what the keyboard changed meanwhile. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        readSetupShortcut(intent)
         if (preferencesLoaded) restoredRecognitionForm = captureRecognitionForm(onlyEdits = true)
         if (testPreferences != null) reloadAfterTest = true else loadCurrentPreferences()
     }
@@ -219,11 +299,14 @@ class SetupActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == MicPermission.REQUEST_CODE) {
+            refreshGuideMic()
             scope.launch { MicPermission.recordResult(this@SetupActivity, preferenceStore, grantResults) }
         }
     }
 
     override fun onStop() {
+        stopObservingMode?.invoke()
+        stopObservingMode = null
         capture?.let(::cancelTestRecording)
         super.onStop()
     }
@@ -241,6 +324,7 @@ class SetupActivity : AppCompatActivity() {
         spinnerSttPreset = findViewById(R.id.spinnerSttPreset)
         spinnerAudioUploadFormat = findViewById(R.id.spinnerAudioUploadFormat)
         spinnerAudioUploadFormat.isSaveEnabled = false
+        spinnerAudioUploadFormat.setChoices(resources.getStringArray(R.array.audio_upload_formats).toList())
         openRouterSpeechOptions = findViewById(R.id.openRouterSpeechOptions)
         txtOpenRouterModel = findViewById(R.id.txtOpenRouterModel)
         switchNoApiKey = findViewById(R.id.switchNoApiKey)
@@ -304,7 +388,9 @@ class SetupActivity : AppCompatActivity() {
 
         try {
             val versionName = packageManager.getPackageInfo(packageName, 0).versionName
-            txtVersion.text = "v$versionName"
+            txtVersion.text = if (BuildConfig.COMBINED_KEYBOARD) {
+                getString(R.string.app_name) + " · v$versionName · GPLv3"
+            } else "v$versionName"
         } catch (_: Exception) {}
 
         setupLink(txtGetApiKey, "https://console.groq.com/keys")
@@ -312,7 +398,7 @@ class SetupActivity : AppCompatActivity() {
         setupLink(findViewById(R.id.txtGetApiKeyGemini), "https://aistudio.google.com/apikey")
         setupLink(findViewById(R.id.txtGetApiKeyOpenRouter), "https://openrouter.ai/settings/keys")
         setupLink(findViewById(R.id.txtOpenRouterModels), "https://openrouter.ai/collections/speech-to-text-models")
-        setupLink(txtGithub, "https://github.com/cwhde/voice-keyboard")
+        setupLink(txtGithub, "https://github.com/rustemar/voice-keyboard")
     }
 
     private val transferSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -336,7 +422,11 @@ class SetupActivity : AppCompatActivity() {
     }
 
     private fun setupActions() {
-        switchNoApiKey.setOnCheckedChangeListener { _, _ -> refreshAuthControls() }
+        switchNoApiKey.setOnCheckedChangeListener { _, _ ->
+            if (guide != null) editApiKey.error = null
+            refreshAuthControls()
+            refreshEditedConnection()
+        }
         btnApply.setOnClickListener { saveAndValidate() }
         findViewById<Button>(R.id.btnOpenRouterModel).setOnClickListener { chooseOpenRouterModel() }
 
@@ -388,7 +478,7 @@ class SetupActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.logs_cleared, Toast.LENGTH_SHORT).show()
         }
 
-        btnCheckUpdate.setOnClickListener { checkForUpdates(showUpToDate = true) }
+        btnCheckUpdate.setOnClickListener { checkForUpdates(manual = true) }
 
         // Not gated on isPressed: that is false for TalkBack, Switch Access and a hardware
         // keyboard, which silently dropped the change and left no way to revoke consent.
@@ -443,6 +533,7 @@ class SetupActivity : AppCompatActivity() {
         }
 
         switchSilenceAutoStop.setOnCheckedChangeListener { _, isChecked ->
+            findViewById<View>(R.id.pauseOptions).isVisible = isChecked
             if (bindingKeyboardOptions || !preferencesLoaded) return@setOnCheckedChangeListener
             val store = preferenceStore
             enqueueSettingsWrite { store.setSilenceAutoStopEnabled(isChecked) }
@@ -520,9 +611,7 @@ class SetupActivity : AppCompatActivity() {
             getString(R.string.theme_light),
             getString(R.string.theme_dark)
         )
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, themeLabels)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerTheme.adapter = adapter
+        spinnerTheme.setChoices(themeLabels)
 
         val currentTheme = ThemeManager.current(this)
         spinnerTheme.setSelection(themeValues.indexOf(currentTheme).coerceAtLeast(0))
@@ -537,13 +626,37 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    internal fun serverLanguage() = activeLanguage
+
+    /** A quick language change does not replace the rest of the user's language list or profile. */
+    internal fun chooseServerLanguage() {
+        if (!serverTestAllowed || !guideCanContinue()) return
+        val saved = lastLoadedPreferences ?: return
+        val codes = DictationLanguages.choices(saved.languageCodes, InterfaceLanguageManager.resolveActive(this))
+        AlertDialog.Builder(this).setTitle(R.string.cd_dictation_language)
+            .setSingleChoiceItems(codes.map(DictationLanguages::name).toTypedArray(), codes.indexOf(activeLanguage)) { dialog, index ->
+                dialog.dismiss()
+                if (!serverTestAllowed || !guideCanContinue() || lastLoadedPreferences !== saved) return@setSingleChoiceItems
+                val code = codes[index]
+                val languages = DictationLanguages.edit(saved.languages, code, add = true)
+                val store = preferenceStore
+                val write = enqueueSettingsWrite { store.selectDictationLanguage(saved.languages, languages, code) }
+                    .also(store::trackEndpointWrite)
+                scope.launch {
+                    if (write.await().isFailure) {
+                        Toast.makeText(this@SetupActivity, R.string.settings_save_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+                loadCurrentPreferences()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun setupLanguageSpinner() {
         val locales = TranscriptionLocale.entries
         val displayNames = locales.map { "${it.displayName} (${it.code})" }
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, displayNames)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerLanguage.adapter = adapter
+        spinnerLanguage.setChoices(displayNames)
 
         val savedCode = InterfaceLanguageManager.resolveActive(this)
         spinnerLanguage.setSelection(TranscriptionLocale.positionOf(savedCode))
@@ -571,9 +684,7 @@ class SetupActivity : AppCompatActivity() {
      */
     private fun setupPresetSpinner() {
         val labels = listOf(getString(R.string.preset_custom)) + ProviderPresets.speechToText.map { it.name }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerSttPreset.adapter = adapter
+        spinnerSttPreset.setChoices(labels)
 
         spinnerSttPreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -599,9 +710,13 @@ class SetupActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 apiKeyField.clearIfChanged()
+                if (guide != null) editApiKey.error = null
+                guide?.showEndpoint(s?.toString().orEmpty())
                 privateCa.endpointChanged(speechEndpoint())
                 txtEndpointWarning.isVisible = ApiEndpoint.isUnencrypted(s?.toString() ?: "")
-                if (txtEndpointWarning.isVisible) sections.setExpanded(R.id.btnRecognitionDetails, true)
+                if (txtEndpointWarning.isVisible && guide?.isServer != true) {
+                    sections.setExpanded(R.id.btnRecognitionDetails, true)
+                }
                 refreshAuthControls()
                 updateSpeechProviderHelp()
                 val pos = ProviderPresets.indexOf(ProviderPresets.speechToText, s?.toString() ?: "") + 1
@@ -657,17 +772,42 @@ class SetupActivity : AppCompatActivity() {
 
     private fun selectedAuthMode() = if (switchNoApiKey.isChecked) SpeechAuthMode.NONE else SpeechAuthMode.API_KEY
 
+    private fun setupGuidedFields() {
+        findViewById<TextView>(R.id.txtEndpointLabel).setText(R.string.server_address_required)
+        findViewById<TextView>(R.id.txtModelLabel).setText(R.string.server_model_required)
+        findViewById<TextView>(R.id.dictationLanguageLabel).apply {
+            setText(R.string.dictation_optional)
+            labelFor = R.id.dictationLanguageAdd
+        }
+        btnApply.isAllCaps = false
+        // Decide whether to use a key before showing the password field and its label.
+        val form = findViewById<LinearLayout>(R.id.setupConnection)
+        form.removeView(switchNoApiKey)
+        form.addView(switchNoApiKey, form.indexOfChild(findViewById<View>(R.id.txtApiKeyLabel)))
+    }
+
     private fun refreshAuthControls() {
-        val supported = ApiEndpoint.supportsKeylessSpeech(editEndpoint.text.toString())
-        switchNoApiKey.isVisible = supported
+        val address = editEndpoint.text.toString()
+        val supported = ApiEndpoint.supportsKeylessSpeech(address)
+        // Show the option while the address is incomplete. Only eligible hosts can enable it.
+        val offerKeyless = supported || (guide != null && ApiEndpoint.hostOf(ApiEndpoint.complete(address, "")).isEmpty())
+        switchNoApiKey.isVisible = offerKeyless
         if (!supported) switchNoApiKey.isChecked = false
-        switchNoApiKey.isEnabled = connectionEditable()
+        switchNoApiKey.isEnabled = supported && connectionEditable()
         val usesKey = !switchNoApiKey.isChecked
         editApiKey.isEnabled = connectionEditable() && usesKey
         editApiKey.isVisible = usesKey
-        findViewById<View>(R.id.txtApiKeyLabel).isVisible = usesKey
-        findViewById<View>(R.id.txtProviderHint).isVisible = usesKey
-        btnApply.setText(if (usesKey) R.string.settings_apply else R.string.stt_save_test_connection)
+        findViewById<TextView>(R.id.txtApiKeyLabel).apply {
+            isVisible = usesKey
+            if (guide != null) setText(if (offerKeyless) R.string.server_key_conditional else R.string.server_key_required)
+        }
+        findViewById<View>(R.id.txtProviderHint).isVisible = usesKey &&
+            ProviderPresets.indexOf(ProviderPresets.speechToText, address) >= 0
+        btnApply.setText(when {
+            guide != null -> R.string.server_save_connection
+            usesKey -> R.string.settings_apply
+            else -> R.string.stt_save_test_connection
+        })
     }
 
     private fun hasConnectionDraft(): Boolean {
@@ -678,6 +818,13 @@ class SetupActivity : AppCompatActivity() {
     }
 
     private fun connectionEditable() = preferencesLoaded && !updatingProfile && testPreferences == null
+
+    private fun refreshEditedConnection() {
+        val ui = guide ?: return
+        if (!connectionEditable()) return
+        if (validationJob == null && hasGuideDraft()) txtApiStatus.isVisible = false
+        ui.refreshConnectionActions()
+    }
 
     private fun refreshConnectionControls() {
         val editable = connectionEditable()
@@ -690,8 +837,9 @@ class SetupActivity : AppCompatActivity() {
         spinnerAudioUploadFormat.isEnabled = editable
         findViewById<View>(R.id.btnOpenRouterModel).isEnabled = editable
         btnApply.isEnabled = editable && validationJob == null
-        btnTestRecord.isEnabled = editable || capture != null
+        btnTestRecord.isEnabled = serverTestAllowed && (editable || capture != null)
         findViewById<Button>(R.id.btnTransferSettings).isEnabled = editable
+        if (preferencesLoaded) profiles.state?.let { guide?.bind(it, shortcut = setupShortcut != null) }
     }
 
     private fun clearValidation() {
@@ -779,7 +927,12 @@ class SetupActivity : AppCompatActivity() {
             editPrompt.isEnabled = true
             profiles.restoreDialog(restoredProfileDialog)
             restoredProfileDialog = null
-            if (ProviderPresets.indexOf(ProviderPresets.speechToText, editEndpoint.text.toString()) < 0) {
+            setupShortcut?.let { local ->
+                setupShortcut = null
+                guide?.openModeSetup(local)
+            }
+            if (guide?.isServer != true &&
+                ProviderPresets.indexOf(ProviderPresets.speechToText, editEndpoint.text.toString()) < 0) {
                 sections.setExpanded(R.id.btnRecognitionDetails, true)
             }
         }
@@ -822,7 +975,8 @@ class SetupActivity : AppCompatActivity() {
                 apiKeyField.load(form.getString("apiKey").orEmpty(), speechEndpoint(endpoint))
             }
             form.getString("authMode")?.let {
-                switchNoApiKey.isChecked = SpeechAuthMode.fromStorage(it) == SpeechAuthMode.NONE && switchNoApiKey.isVisible
+                switchNoApiKey.isChecked = SpeechAuthMode.fromStorage(it) == SpeechAuthMode.NONE &&
+                    ApiEndpoint.supportsKeylessSpeech(editEndpoint.text.toString())
             }
             form.getString("model")?.let { editModel.setText(it) }
             form.getString(AUDIO_UPLOAD_FORMAT_STATE)?.let {
@@ -831,17 +985,130 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveAndValidate() {
+    private fun isPublicEndpoint(endpoint: String) =
+        ApiEndpoint.isKnownProviderHost(ApiEndpoint.hostOf(endpoint)) ||
+            ProviderPresets.indexOf(ProviderPresets.speechToText, endpoint) >= 0
+
+    private fun emptyServerDraft(): Boolean {
+        val stored = profiles.state?.active ?: return false
+        return isPublicEndpoint(stored.endpoint) && editEndpoint.text.isNullOrEmpty() &&
+            editModel.text.isNullOrEmpty() && editApiKey.text.isNullOrEmpty() &&
+            selectedAudioUploadFormat() == stored.audioUploadFormat &&
+            editLanguage.text.toString() == lastLoadedPreferences?.languages &&
+            editPrompt.text.toString() == lastLoadedPreferences?.prompt
+    }
+
+    private fun prepareServer() {
+        val active = profiles.state?.active ?: return
+        if (isPublicEndpoint(active.endpoint)) {
+            // A provider preset must never become the implicit destination for “my server”.
+            clearValidation()
+            editEndpoint.setText("")
+            editModel.setText("")
+            apiKeyField.load("", "")
+        }
+        sections.setExpanded(R.id.btnRecognitionDetails, false)
+    }
+
+    private fun restoreSavedFields() {
+        clearValidation()
+        profiles.state?.let(::bindProfiles)
+        lastLoadedPreferences?.let { saved ->
+            editLanguage.setText(saved.languages)
+            editPrompt.setText(saved.prompt)
+            activeLanguage = saved.effectiveLanguage
+        }
+    }
+
+    private fun hasGuideDraft(): Boolean {
+        val saved = lastLoadedPreferences ?: return true
+        return hasConnectionDraft() ||
+            TranscriptionLocale.formatCodes(TranscriptionLocale.parseCodes(editLanguage.text.toString())) !=
+                TranscriptionLocale.formatCodes(TranscriptionLocale.parseCodes(saved.languages)) ||
+            editPrompt.text.toString().trim() != saved.prompt.trim()
+    }
+
+    private fun guideCanContinue(): Boolean {
+        val active = profiles.state?.active ?: return false
+        if (guide?.isServer == true && isPublicEndpoint(active.endpoint)) {
+            return false
+        }
+        return connectionEditable() && validationJob == null && guide?.needsCheck(active.id) != true &&
+            active.configuredForFailover && !hasGuideDraft()
+    }
+
+    private fun saveAndValidate(confirmRemoval: Boolean = false) {
         if (!connectionEditable() || validationJob != null) return
+        if (guide != null) {
+            val address = editEndpoint.text.toString().trim()
+            val endpoint = speechEndpoint(address)
+            val addressError = when {
+                address.isBlank() -> getString(R.string.server_address_required)
+                ApiEndpoint.hostOf(endpoint).isEmpty() -> getString(R.string.server_invalid_address)
+                guide?.isServer == true && isPublicEndpoint(endpoint) ->
+                    getString(R.string.server_provider_address, getString(R.string.guide_service))
+                else -> null
+            }
+            if (addressError != null) {
+                if (guide?.isServer != true) sections.setExpanded(R.id.btnRecognitionDetails, true)
+                editEndpoint.error = addressError
+                editEndpoint.requestFocus()
+                return
+            }
+            if (editModel.text.isNullOrBlank()) {
+                if (guide?.isServer != true) sections.setExpanded(R.id.btnRecognitionDetails, true)
+                editModel.error = getString(R.string.server_model_required)
+                editModel.requestFocus()
+                return
+            }
+            val active = profiles.state?.active ?: return
+            val form = buildPreferences()
+            when (profileSaveAction(form.speechAuthConfigured, active.apiKey.isNotBlank(),
+                guide?.isConnectionStep == true)) {
+                ProfileSaveAction.REQUIRE_KEY -> {
+                    txtApiStatus.isVisible = false
+                    editApiKey.error = if (ApiEndpoint.supportsKeylessSpeech(address)) {
+                        getString(R.string.server_key_choice, getString(R.string.stt_use_without_key))
+                    } else getString(R.string.error_api_key_missing)
+                    editApiKey.requestFocus()
+                    return
+                }
+                ProfileSaveAction.REMOVE_KEY -> if (!confirmRemoval) {
+                    AlertDialog.Builder(this)
+                        .setMessage(R.string.guide_remove_key)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            if (profiles.state?.active == active && buildPreferences() == form) {
+                                saveAndValidate(confirmRemoval = true)
+                            }
+                        }.show()
+                    return
+                }
+                ProfileSaveAction.CHECK -> Unit
+            }
+        }
         val prefs = buildPreferences()
         if (prefs.endpoint != editEndpoint.text.toString().trim()) editEndpoint.setText(prefs.endpoint)
 
+        if (guide != null) {
+            getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(btnApply.windowToken, 0)
+            currentFocus?.clearFocus()
+        }
         updatingProfile = true
         refreshConnectionControls()
-        showApiStatus(getString(if (prefs.authMode == SpeechAuthMode.NONE) R.string.stt_testing_connection else R.string.pp_validating), Color.GRAY)
+        if (guide != null && !prefs.speechAuthConfigured) {
+            txtApiStatus.isVisible = false
+        } else {
+            showApiStatus(getString(if (prefs.authMode == SpeechAuthMode.NONE)
+                R.string.stt_testing_connection else R.string.pp_validating), getColor(R.color.key_text))
+        }
 
         val store = preferenceStore
-        val save = enqueueSettingsWrite { store.save(prefs) }.also(store::trackEndpointWrite)
+        val requireCheck = guide != null
+        var checkToken: String? = null
+        val save = enqueueSettingsWrite {
+            checkToken = store.save(prefs, requireCheck)
+        }.also(store::trackEndpointWrite)
         scope.launch {
             val savedSuccessfully = save.await().isSuccess
             updatingProfile = false
@@ -860,12 +1127,18 @@ class SetupActivity : AppCompatActivity() {
                 privateCa = prefs.privateCa)
             bindProfiles(current.withProfile(savedProfile))
             lastLoadedPreferences = prefs
-            validationJob = scope.launch { validateSavedConnection(prefs) }
+            activeLanguage = prefs.effectiveLanguage
+            if (guide != null && !prefs.speechAuthConfigured) {
+                // A user clearing the last API key must be able to save that change offline.
+                showApiStatus(getString(R.string.guide_key_removed), getColor(R.color.key_text))
+            } else {
+                validationJob = scope.launch { validateSavedConnection(prefs, checkToken) }
+            }
             refreshConnectionControls()
         }
     }
 
-    private suspend fun validateSavedConnection(prefs: UserPreferences) {
+    private suspend fun validateSavedConnection(prefs: UserPreferences, checkToken: String?) {
         try {
             val result = speechClient.validateCredentials(
                 TranscriptionConfig(prefs.apiKey, prefs.endpoint, prefs.model, "", "",
@@ -877,33 +1150,81 @@ class SetupActivity : AppCompatActivity() {
                 txtApiStatus.isVisible = false
                 return
             }
+            if (validationJob !== currentCoroutineContext()[Job]) return
+            if (checkToken != null) {
+                val current = try {
+                    preferenceStore.finishConnectionCheck(prefs.endpointProfileId, checkToken, result.isSuccess)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    showApiStatus(getString(R.string.settings_save_failed), Color.parseColor(COLOR_ERROR))
+                    return
+                }
+                if (!current || profiles.state?.activeId != prefs.endpointProfileId || hasConnectionDraft()) {
+                    txtApiStatus.isVisible = false
+                    return
+                }
+            }
+            if (guide != null && hasGuideDraft()) {
+                txtApiStatus.isVisible = false
+                return
+            }
             val saved = getString(R.string.settings_saved)
             result.onSuccess { msg ->
-                val message = if (prefs.authMode == SpeechAuthMode.NONE) getString(R.string.stt_connection_verified) else msg
+                val message = if (guide != null || prefs.authMode == SpeechAuthMode.NONE)
+                    getString(R.string.stt_connection_verified) else msg
                 showApiStatus("$saved $message", Color.parseColor(COLOR_OK))
             }.onFailure { error ->
-                showApiStatus("$saved ${getString(R.string.status_error, error.message)}", Color.parseColor(COLOR_ERROR))
+                val failure = getString(R.string.status_error, error.message)
+                val message = if (guide == null) "$saved $failure" else getString(R.string.guide_check_failed, failure)
+                showApiStatus(message, Color.parseColor(COLOR_ERROR))
             }
         } finally {
             if (validationJob === currentCoroutineContext()[Job]) {
                 validationJob = null
                 refreshConnectionControls()
+                guide?.revealConnectionResult()
             }
         }
     }
 
+    private fun requestGuideMic() {
+        scope.launch {
+            if (preferenceStore.isMicDisclosureAccepted()) {
+                MicPermission.requestOrOpenSettings(this@SetupActivity, preferenceStore)
+            } else showMicDisclosure()
+        }
+    }
+
     private fun startTestRecording() {
-        if (!connectionEditable()) return
+        if (!serverTestAllowed || !connectionEditable()) return
+        if (guide != null && !guideCanContinue()) {
+            showTestStatus(getString(R.string.backup_profile_save_first), Color.parseColor(COLOR_ERROR))
+            return
+        }
         if (!MicPermission.isGranted(this)) {
             showTestStatus(getString(R.string.error_mic_permission), Color.parseColor(COLOR_ERROR))
-            scope.launch { MicPermission.requestOrOpenSettings(this@SetupActivity, preferenceStore) }
+            if (guide != null) requestGuideMic()
+            else scope.launch { MicPermission.requestOrOpenSettings(this@SetupActivity, preferenceStore) }
             return
         }
 
+        if (guide != null) {
+            scope.launch {
+                val disclosed = preferenceStore.isMicDisclosureAccepted()
+                if (!serverTestAllowed || !btnTestRecord.isShown || !guideCanContinue() || isFinishing || isDestroyed ||
+                    !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                if (disclosed) beginRecordingTest() else showMicDisclosure()
+            }
+        } else beginRecordingTest()
+    }
+
+    private fun beginRecordingTest() {
+        if (!serverTestAllowed) return
         val prefs = buildPreferences()
         if (!prefs.speechAuthConfigured) {
             showTestStatus(
-                getString(R.string.test_status_set_key, getString(R.string.settings_apply)),
+                getString(R.string.test_status_set_key, btnApply.text),
                 Color.parseColor(COLOR_ERROR)
             )
             return
@@ -960,7 +1281,7 @@ class SetupActivity : AppCompatActivity() {
     private fun stopTestAndTranscribe(session: MicrophoneCaptureSession) {
         if (capture !== session) return
         // A queued tap can run before a delayed timeout callback when the main thread was busy.
-        if (SystemClock.elapsedRealtime() >= testDeadlineMs) {
+        if (!serverTestAllowed || SystemClock.elapsedRealtime() >= testDeadlineMs) {
             cancelTestRecording(session)
             return
         }
@@ -994,6 +1315,8 @@ class SetupActivity : AppCompatActivity() {
                     )
                 )
 
+                // Finalizing the recording and reading the vocabulary can both suspend.
+                if (!serverTestAllowed) return@launch
                 speechClient.transcribe(file, config).onSuccess { text ->
                     txtTestResult.text = text
                     if (text.isNotBlank()) {
@@ -1075,6 +1398,7 @@ class SetupActivity : AppCompatActivity() {
         txtApiStatus.text = message
         txtApiStatus.setTextColor(color)
         txtApiStatus.visibility = View.VISIBLE
+        guide?.refreshConnectionActions()
     }
 
     private fun showTestStatus(message: String, color: Int) {
@@ -1136,6 +1460,9 @@ class SetupActivity : AppCompatActivity() {
                 // The microphone disclosure owns the first launch. Stacking this dialog on top of
                 // it buries the one the user actually has to read; ask on a later launch instead.
                 !preferenceStore.isMicDisclosureAccepted() -> Unit
+                // A user returning from Android keyboard settings can still be in quick setup.
+                guide != null && !SettingsMode.seen(this@SetupActivity) &&
+                    ServiceLocator.onDeviceSpeech?.let { it.localEnabled && it.localModelTitle == null } == true -> Unit
                 !preferenceStore.isUpdateConsentShown() -> showUpdateConsentDialog()
             }
         }
@@ -1169,7 +1496,7 @@ class SetupActivity : AppCompatActivity() {
             // Same neutral button as the microphone disclosure: the decision is only informed if
             // the policy is reachable from the dialog that asks for it.
             .setNeutralButton(R.string.mic_disclosure_privacy) { _, _ ->
-                LinkOpener.open(this, PRIVACY_URL)
+                LinkOpener.open(this, MicPermission.privacyUrl)
                 showUpdateConsentDialog()
             }
             .setPositiveButton(R.string.update_consent_enable) { _, _ ->
@@ -1189,9 +1516,13 @@ class SetupActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun checkForUpdates(showUpToDate: Boolean = false) {
-        scope.launch {
-            releaseChecker.checkForUpdate(this@SetupActivity, showUpToDate)
+    private var checkingUpdates: Job? = null
+
+    private fun checkForUpdates(manual: Boolean = false) {
+        if (guide != null && !BuildConfig.COMBINED_KEYBOARD) return
+        if (!updateChannel.allowsCheck(manual) || checkingUpdates?.isActive == true) return
+        checkingUpdates = scope.launch {
+            releaseChecker.checkForUpdate(this@SetupActivity, manual)
         }
     }
 
@@ -1209,15 +1540,17 @@ class SetupActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.mic_disclosure_title)
             .setMessage(R.string.mic_disclosure_body)
-            .setCancelable(false)
+            .setCancelable(guide != null)
+            .apply { if (guide != null) setNegativeButton(android.R.string.cancel, null) }
             .setPositiveButton(R.string.mic_disclosure_continue) { _, _ ->
                 scope.launch {
                     preferenceStore.setMicDisclosureAccepted()
+                    refreshGuideMic()
                     MicPermission.requestOrOpenSettings(this@SetupActivity, preferenceStore)
                 }
             }
             .setNeutralButton(R.string.mic_disclosure_privacy) { _, _ ->
-                LinkOpener.open(this, PRIVACY_URL)
+                LinkOpener.open(this, MicPermission.privacyUrl)
                 showMicDisclosure()
             }
             .show()

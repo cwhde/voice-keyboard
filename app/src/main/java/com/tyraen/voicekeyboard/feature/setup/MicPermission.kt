@@ -10,11 +10,22 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.core.config.PreferenceStore
 
 /** The one place that knows how to obtain RECORD_AUDIO, shared by the setup screen and the keyboard. */
 object MicPermission {
+
+    internal val requiresDisclosure: Boolean
+        get() = BuildConfig.COMBINED_KEYBOARD || BuildConfig.BUILD_TYPE == "setupPreview"
+
+    internal val privacyUrl: String
+        get() {
+            val branch = if (BuildConfig.BUILD_TYPE == "localPreview")
+                "test-builds/keyboard-2-preview" else "main"
+            return "https://github.com/rustemar/voice-keyboard/blob/$branch/PRIVACY.md"
+        }
 
     const val REQUEST_CODE = 100
 
@@ -29,6 +40,12 @@ object MicPermission {
      */
     suspend fun requestOrOpenSettings(activity: Activity, store: PreferenceStore): Boolean {
         if (isGranted(activity)) return false
+        if (MicPermission.requiresDisclosure &&
+            activity !is MicrophonePermissionActivity && !store.isMicDisclosureAccepted()
+        ) {
+            activity.startActivity(Intent(activity, MicrophonePermissionActivity::class.java))
+            return true
+        }
         val deniedForever = store.isMicPermissionDeniedForever()
         val canPrompt = !deniedForever ||
             ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)

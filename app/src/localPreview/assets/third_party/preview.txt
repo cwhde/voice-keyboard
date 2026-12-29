@@ -1,0 +1,24 @@
+Voice Keyboard 2.0.2
+Copyright (c) 2026 rustemar and contributors
+
+This build combines Voice Keyboard with the TinyASR library.
+The combined program is free software. You can redistribute it and
+modify it under the GNU General Public License, version 3, published
+by the Free Software Foundation. See the GPLv3 entry in this list.
+
+The program is distributed WITHOUT ANY WARRANTY, including the implied
+warranties of MERCHANTABILITY and FITNESS FOR A PARTICULAR PURPOSE.
+
+Application source and instructions for this version
+https://github.com/rustemar/voice-keyboard/blob/v2.0.2/SOURCE.md
+https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.0.2.zip
+
+Shared dependency sources
+https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip
+Use tools/sources/restore.py in the application source. It checks the
+archive and restores just the listed dependencies.
+
+The original Voice Keyboard code remains available separately under
+the MIT License. TinyASR uses GPL version 3 or later. Each third-party
+component retains its own notices. The optional speech packs download
+separately and their licenses appear in this list.

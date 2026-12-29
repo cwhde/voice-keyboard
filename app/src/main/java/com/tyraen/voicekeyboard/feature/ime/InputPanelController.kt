@@ -23,6 +23,8 @@ class InputPanelController(rootView: View) {
     enum class Notice { DISCARD_CONFIRM, PASSWORD_FIELD, SPEECH_RESULT }
 
     private val statusText: TextView = rootView.findViewById(R.id.statusText)
+    val modeKey: ImageButton = rootView.findViewById(R.id.btnDictationMode)
+    private var modes: DictationModes? = null
     private val btnMic: ImageButton = rootView.findViewById(R.id.btnMic)
     private val btnCancel: ImageButton = rootView.findViewById(R.id.btnCancel)
     private val progressBar: ProgressBar = rootView.findViewById(R.id.progressBar)
@@ -49,6 +51,8 @@ class InputPanelController(rootView: View) {
     private val languageSpacer: View = rootView.findViewById(R.id.languageSpacer)
     private val btnEnter: ImageButton = rootView.findViewById(R.id.btnEnter)
     private var voiceBlocked = false
+    private var localMode = false
+    private var captureLoading = false
 
     val animator = InputPanelAnimator(
         wave1 = rootView.findViewById(R.id.ripple1),
@@ -77,6 +81,11 @@ class InputPanelController(rootView: View) {
 
     fun transitionTo(phase: InputPhase) {
         currentPhase = phase
+        updateModeAvailability()
+        // Expose the next action on the microphone itself. Keep queue updates out of live regions.
+        btnMic.contentDescription = btnMic.context.getString(
+            if (phase is InputPhase.Capturing) R.string.test_stop else R.string.cd_record
+        )
         if (phase !is InputPhase.Ready) speechStatus.clearResult()
         when (phase) {
             is InputPhase.Ready -> {
@@ -164,6 +173,37 @@ class InputPanelController(rootView: View) {
         }
     }
 
+    /** The idle hint describes the next dictation. Queued work has its own destination. */
+    fun setLocalMode(enabled: Boolean) {
+        if (localMode == enabled) return
+        localMode = enabled
+        if (currentPhase is InputPhase.Ready && currentQueueCount == 0 && noticeReset == null) {
+            applyQueueState()
+        }
+    }
+
+    internal fun renderDictationMode(options: DictationModes?) {
+        if (modes == options) return
+        modes = options
+        modeKey.visibility = if (options == null) View.GONE else View.VISIBLE
+        if (options == null) return
+
+        // The icon always describes the current destination. Only the menu can change it.
+        val context = modeKey.context
+        val title = context.getString(if (options.local) R.string.guide_device else R.string.guide_remote)
+        val current = if (options.local) options.model else options.server
+        val detail = current ?: if (options.loading) "…" else context.getString(R.string.mode_setup)
+        modeKey.setImageResource(if (options.local) R.drawable.ic_dictation_phone else R.drawable.ic_guide_cloud)
+        modeKey.contentDescription = "$title · $detail. " + context.getString(R.string.guide_change)
+        ViewCompat.setTooltipText(modeKey, modeKey.contentDescription)
+        updateModeAvailability()
+    }
+
+    private fun updateModeAvailability() {
+        modeKey.isEnabled = modes?.loading == false && currentPhase !is InputPhase.Capturing && !voiceBlocked
+        modeKey.alpha = if (modeKey.isEnabled) 1f else .45f
+    }
+
     private fun applyQueueState(result: SpeechRoute? = null) {
         progressBar.visibility = if (currentQueueCount > 0) View.VISIBLE else View.GONE
         // A route change must not interrupt a confirmation or a password hint.
@@ -182,7 +222,11 @@ class InputPanelController(rootView: View) {
         } else if (result != null && !voiceBlocked && statusText.isShown) {
             showNotice(routeText(result), durationMs = 1800L, kind = Notice.SPEECH_RESULT)
         } else {
-            statusText.setText(if (voiceBlocked) R.string.status_password_field else R.string.status_idle)
+            statusText.setText(when {
+                voiceBlocked -> R.string.status_password_field
+                localMode -> R.string.local_idle
+                else -> R.string.status_idle
+            })
         }
     }
 
@@ -207,6 +251,7 @@ class InputPanelController(rootView: View) {
     fun setVoiceBlocked(blocked: Boolean) {
         if (voiceBlocked == blocked) return
         voiceBlocked = blocked
+        updateModeAvailability()
         applyMicAlpha()
         if (blocked) speechStatus.clearResult()
         if (currentPhase is InputPhase.Ready) {
@@ -215,8 +260,15 @@ class InputPanelController(rootView: View) {
         }
     }
 
+    fun setCaptureLoading(loading: Boolean) {
+        captureLoading = loading
+        applyMicAlpha()
+    }
+
     private fun applyMicAlpha() {
-        btnMic.alpha = if (voiceBlocked && currentPhase !is InputPhase.Capturing) 0.4f else 1f
+        val capturing = currentPhase is InputPhase.Capturing
+        btnMic.isEnabled = !captureLoading || capturing
+        btnMic.alpha = if ((voiceBlocked || captureLoading) && !capturing) 0.4f else 1f
     }
 
     /**
