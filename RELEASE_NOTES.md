@@ -8,6 +8,6 @@ In Arabic and Persian, **Saved texts** buttons default to the left and scrolling
 
 **Download and source**
 
-[VoiceKeyboard.apk](https://github.com/rustemar/voice-keyboard/releases/download/v2.2.2/VoiceKeyboard.apk) · [2.2.2 application source](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.2.2.zip) · [Shared dependency archive](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/rustemar/voice-keyboard/blob/v2.2.2/SOURCE.md)
+[VoiceKeyboard.apk](https://github.com/cwhde/voice-keyboard/releases/download/v2.2.2/VoiceKeyboard.apk) · [2.2.2 application source](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.2.2.zip) · [Shared dependency archive](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/cwhde/voice-keyboard/blob/v2.2.2/SOURCE.md)
 
 Use the v2.2.2 source for the application and the alpha.3 archive only for dependencies.
