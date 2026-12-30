@@ -4,8 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LanguagePlanTest {
+    @Test fun persianOffersBilingualTinyAndMultilingualWhisperOnly() {
+        val choices = LanguagePlan.choices("fa")
+        assertEquals(listOf("tinyasr-en-fa", "base", "small", "large-v3-turbo"), choices.map { it.id })
+        val tiny = choices.first()
+        assertEquals(listOf("fa", "en"), LanguagePlan.selectableLanguages(tiny))
+        assertEquals("fa", LanguagePlan.benchmarkCode(tiny))
+        assertEquals("fa", LanguagePlan.route(tiny, "auto"))
+        assertEquals("en", LanguagePlan.route(tiny, "en"))
+        val shortcuts = LanguagePlan.shortcuts(tiny, "en", "fa") { if (it == "en") tiny else null }
+        assertEquals("en", shortcuts.single { !it.active }.code)
+        assertEquals("fa", shortcuts.single { it.active }.code)
+    }
+
     @Test fun eachKeyboardLanguageHasAnAffordableOfflineChoice() {
-        assertEquals(17, LanguagePlan.codes.size)
+        assertEquals(18, LanguagePlan.codes.size)
         assertFalse("uk" in LanguagePlan.codes)
         for (code in LanguagePlan.codes) {
             val choices = LanguagePlan.choices(code)
@@ -43,8 +56,9 @@ class LanguagePlanTest {
         val groups = mapOf(
             Engine.GIGA to "ru en",
             Engine.MULTI to "be de es it pt",
-            Engine.PARAKEET to "fr pl",
-            Engine.TINY to "fi tr el hi ja ko zh ar"
+            Engine.PARAKEET to "fr",
+            Engine.NANO to "pl el ja ko zh ar",
+            Engine.TINY to "fi tr hi fa"
         )
         for ((engine, codes) in groups) for (code in codes.split(' ')) {
             assertEquals(engine, LanguagePlan.choices(code).first().engine)
@@ -61,7 +75,34 @@ class LanguagePlanTest {
         assertEquals("fr", LanguagePlan.route(tiny("de"), "fr"))
         assertEquals("fr", LanguagePlan.route(tiny("de"), "ru"))
         assertEquals("en", LanguagePlan.route(tiny("ru"), "en"))
-        assertEquals(2, LanguagePlan.choices("en").count { it.engine == Engine.TINY })
+        assertEquals(listOf("tinyasr-en-fa", "tinyasr-en-es-it-pt", "tinyasr"),
+            LanguagePlan.choices("en").filter { it.engine == Engine.TINY }.map { it.id })
+    }
+
+    @Test fun unsavedRoutesNeverSelectRussianForAnotherLocale() {
+        for (code in LanguagePlan.codes + "unknown") {
+            for (model in LocalModels.all) {
+                val route = LanguagePlan.storedRoute(model, null, null, code)
+                if (model.engine == Engine.WHISPER) assertEquals(code, "auto", route)
+                if (code != "ru") {
+                    assertNotEquals(model.id, "ru", route)
+                    assertNotEquals(model.id, "ru", LanguagePlan.activeCode(model, code, route))
+                }
+            }
+        }
+    }
+
+    @Test fun savedChoicesSurviveRegardlessOfTheInterfaceLanguage() {
+        for (model in LocalModels.all) {
+            for (code in LanguagePlan.selectableLanguages(model)) {
+                assertEquals(code, LanguagePlan.storedRoute(model, code, null, "fa"))
+            }
+        }
+        val legacy = TinyCatalog.all.single { it.id == "tinyasr" }
+        assertEquals("uk", LanguagePlan.storedRoute(legacy, "uk", null, "en"))
+        assertEquals("ru", LanguagePlan.storedRoute(legacy, null, "ru", "de"))
+        assertEquals("en", LanguagePlan.storedRoute(legacy, null, null, "ar"))
+        assertEquals("ru", LanguagePlan.storedRoute(legacy, null, null, "ru"))
     }
 
     @Test fun manualSelectionPreservesLegacyAutoDetection() {
@@ -80,7 +121,7 @@ class LanguagePlanTest {
     }
 
     @Test fun benchmarkIsAlwaysInASupportedLanguage() {
-        val clips = setOf("ru", "es", "fr", "pl", "fi", "tr", "el", "be", "hi", "ja", "ko", "zh", "ar")
+        val clips = setOf("ru", "es", "fr", "pl", "fi", "tr", "el", "be", "hi", "ja", "ko", "zh", "ar", "fa")
         assertEquals(clips, LocalModels.all.map { LanguagePlan.benchmarkCode(it) }.toSet())
         for (model in LocalModels.all) {
             assertTrue(LanguagePlan.benchmarkCode(model) in LanguagePlan.languages(model))

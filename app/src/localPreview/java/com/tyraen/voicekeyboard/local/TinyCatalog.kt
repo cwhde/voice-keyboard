@@ -22,7 +22,7 @@ internal object TinyCatalog {
 
     private val packs = listOf(
         Pack("en-ru-uk", 33_400_935L, 38_257_705,
-            "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", "ru", "en"),
+            "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", "en", "ru"),
         Pack("en-es-it-pt", 32_201_841L, 36_923_569,
             "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20", "es", "it", "pt", "en"),
         Pack("fr-de", 32_274_593L, 37_013_290,
@@ -46,7 +46,9 @@ internal object TinyCatalog {
         Pack("zh", 37_248_428L, 49_852_403,
             "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59", "zh"),
         Pack("ar", 31_288_180L, 47_732_701,
-            "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3", "ar")
+            "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3", "ar"),
+        Pack("en-fa", 30_111_631L, 34_619_127,
+            "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411", "fa", "en")
     )
 
     val all: List<Model> = packs.map { it.model }

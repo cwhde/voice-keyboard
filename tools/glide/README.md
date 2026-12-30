@@ -1,6 +1,6 @@
-# Gesture typing in Voice Keyboard 2.0.0
+# Gesture typing in Voice Keyboard 2.2.2
 
-The [release build](../../SOURCE.md) includes five offline layouts.
+The [release build](../../SOURCE.md) includes six offline layouts.
 **Slide to type** works in both dictation modes without a microphone,
 a speech model or a network connection.
 
@@ -8,10 +8,14 @@ Open **Voice Keyboard**, enable it and select it as your keyboard in
 Android. Open an ordinary text field. Tap the keyboard icon to open
 letters. To start on letters by default, turn on **Show letter keys first**.
 Follow the letters of **hello** or **привет** in one stroke.
-The space bar shows the current layout. Hold the language code to
-choose a layout or tap it to switch to the one shown. The last two
-layouts are available by tapping again during this session.
-See [Arabic, Hindi and Simplified Chinese examples](LANGUAGES.md).
+The space bar shows the current layout. Hold the layout key to choose
+a layout. Tap it to switch between your last two layouts. This pair
+survives a restart. Before you form a pair, the key looks for another
+layout among your dictation languages, the interface language and English.
+If none applies, it opens the list. In Arabic and Persian, long lists of
+suggestions start on the right. The best of three short suggestions
+stays in the middle.
+See [Arabic, Persian, Hindi and Simplified Chinese examples](LANGUAGES.md).
 
 Tap the microphone to open the voice panel. Holding it starts dictation
 using your current mode. Check the [recording destination](../../PRIVACY.md#on-device-dictation)
@@ -57,11 +61,11 @@ as **в** can help rank the next swipe, as in **в том**. Missing context is 
 No gesture, typing history or user dictionary is stored. The keyboard
 retains a cache of the last two loaded dictionaries.
 
-The `localPreview` variant packs seven checked-in TSV files from
+The `localPreview` variant packs eight checked-in TSV files from
 `app/src/glidePreview/assets/glide` into lossless `.gld` files with
 [pack.py](pack.py). The [preview unit tests](../local-asr/README.md#building-locally)
-compare all seven decoded files with the originals. The dictionaries keep
-their own licenses in both formats. The four frequency lists use CC BY-SA
+compare all eight decoded files with the originals. The dictionaries keep
+their own licenses in both formats. The five frequency lists use CC BY-SA
 4.0, the Chinese dictionary uses Apache 2.0 and the word-pair counts come
 from a CC0 export with additional Russian entries.
 
@@ -69,7 +73,7 @@ Building the APK requires no dictionary downloads. To regenerate the data,
 use Python 3.10 or later with network access from the repository root.
 
 - `python3 tools/glide/build_dictionaries.py` verifies the pinned English,
-  Russian, Arabic and Hindi data. See [the data notice](../../app/src/glidePreview/assets/glide/NOTICE.txt)
+  Russian, Arabic, Persian and Hindi data. See [the data notice](../../app/src/glidePreview/assets/glide/NOTICE.txt)
   and [the dictionary license](../../app/src/glidePreview/assets/glide/CC-BY-SA-4.0.txt).
 - `python3 tools/glide/build_pinyin.py` builds the separate AOSP PinyinIME
   [data and notice](../../app/src/glidePreview/assets/glide/zh-NOTICE.txt).

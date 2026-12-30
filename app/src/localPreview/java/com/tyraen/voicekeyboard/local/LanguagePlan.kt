@@ -8,13 +8,15 @@ import com.tyraen.voicekeyboard.local.LocalModels.Model
 internal object LanguagePlan {
     val codes = TranscriptionLocale.entries.map { it.code }
     private val multi = listOf("en", "de", "es", "fr", "it", "pl", "pt", "be", "ru")
+    private val nano = listOf("en", "de", "es", "fr", "it", "pl", "pt", "el", "ja", "ko", "zh", "ar")
     private val parakeet = listOf("en", "de", "es", "fr", "it", "pl", "pt", "fi", "el", "ru")
 
     fun languages(model: Model): List<String> = when (model.engine) {
-        Engine.GIGA -> listOf("ru", "en")
+        Engine.GIGA -> listOf("en", "ru")
         Engine.TINY -> TinyCatalog.languages(model)
         Engine.MULTI -> multi
         Engine.PARAKEET -> parakeet
+        Engine.NANO -> nano
         Engine.WHISPER -> codes
     }
 
@@ -26,7 +28,7 @@ internal object LanguagePlan {
     fun supportsShortcut(model: Model, code: String) =
         if (code == "auto") model.engine == Engine.WHISPER else code in languages(model)
 
-    /** Only user-selected pairs belong on the IME. A multilingual pack is not 10 shortcuts. */
+    /** Only user-selected pairs belong on the IME. One download can serve several shortcuts. */
     fun shortcuts(
         active: Model, preferred: String, engineLanguage: String,
         remembered: (String) -> Model?
@@ -51,15 +53,21 @@ internal object LanguagePlan {
     /** Ranking uses the private reference trials. It never silently replaces a chosen model. */
     fun choices(code: String): List<Model> {
         require(code in codes)
-        val preferred = when (code) {
-            "ru", "en" -> Engine.GIGA
-            "fr", "pl" -> Engine.PARAKEET
-            "de", "es", "it", "pt", "be" -> Engine.MULTI
-            else -> Engine.TINY
-        }
+        val order = when (code) {
+            "en" -> listOf(Engine.GIGA, Engine.PARAKEET, Engine.MULTI, Engine.NANO, Engine.TINY)
+            "de", "es", "pt" -> listOf(Engine.MULTI, Engine.NANO, Engine.PARAKEET, Engine.TINY)
+            "fr" -> listOf(Engine.PARAKEET, Engine.MULTI, Engine.NANO, Engine.TINY)
+            "it" -> listOf(Engine.MULTI, Engine.TINY, Engine.PARAKEET, Engine.NANO)
+            "pl" -> listOf(Engine.NANO, Engine.PARAKEET, Engine.MULTI, Engine.TINY)
+            "el" -> listOf(Engine.NANO, Engine.TINY, Engine.PARAKEET)
+            "ja", "ko", "zh", "ar" -> listOf(Engine.NANO, Engine.TINY)
+            "ru" -> listOf(Engine.GIGA, Engine.TINY, Engine.MULTI, Engine.PARAKEET)
+            "be" -> listOf(Engine.MULTI, Engine.TINY)
+            "fi" -> listOf(Engine.TINY, Engine.PARAKEET)
+            else -> listOf(Engine.TINY)
+        } + Engine.WHISPER
         return LocalModels.all.filter { code in languages(it) }
-            .sortedWith(compareBy<Model> { it.engine == Engine.WHISPER }
-                .thenBy { it.engine != preferred }
+            .sortedWith(compareBy<Model> { order.indexOf(it.engine).takeIf { rank -> rank >= 0 } ?: order.size }
                 .thenBy { it.size })
     }
 
@@ -67,6 +75,13 @@ internal object LanguagePlan {
     fun current(installed: List<Model>): List<Model> {
         val (whisper, others) = installed.partition { it.engine == Engine.WHISPER }
         return others + whisper.sortedBy { it.size }
+    }
+
+    /** A UI locale alone should never pin Whisper to a single language. */
+    fun storedRoute(model: Model, saved: String?, legacyLanguage: String?, device: String): String {
+        if (model.engine == Engine.WHISPER) return saved ?: "auto"
+        if (model.id == "tinyasr" && saved == "uk") return saved
+        return route(model, saved ?: legacyLanguage?.takeIf { it in languages(model) } ?: device)
     }
 
     fun route(model: Model, preferred: String): String = when (model.engine) {
@@ -77,5 +92,9 @@ internal object LanguagePlan {
 
     // Use the identical Local.6 sample for all models that can transcribe Russian.
     fun benchmarkCode(model: Model): String =
-        if ("ru" in languages(model)) "ru" else languages(model).first()
+        when {
+            "ru" in languages(model) -> "ru"
+            model.engine == Engine.NANO -> "pl" // No English clip is bundled.
+            else -> languages(model).first()
+        }
 }

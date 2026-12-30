@@ -54,12 +54,18 @@ def verify(apk: Path, aar: Path, model: Path, combined: Path | None = None) -> d
             for path, source in (
                 ("assets/silero_vad.onnx", "tools/onnxruntime/models/silero_vad.onnx"),
                 ("assets/third_party/tinyasr-LICENSE.txt", "COPYING"),
+                ("assets/third_party/cohere-nano.txt", "app/src/localPreview/assets/third_party/cohere-nano.txt"),
                 ("gigaam_v4.onnx", "app/src/localPreview/resources/gigaam_v4.onnx"),
                 ("parakeet_v3.onnx", "app/src/localPreview/resources/parakeet_v3.onnx"),
             ):
                 if release.read(path) != (combined / source).read_bytes():
                     raise ValueError(f"Unexpected asset: {path}")
-            for lang in ("ar", "en", "hi", "ru", "zh", "en-pairs", "ru-pairs"):
+            # MediaExtractor opens each AAC sample by file descriptor.
+            for clip in (combined / "app/src/localPreview/assets/benchmark").glob("*.m4a"):
+                path = "assets/benchmark/" + clip.name
+                if release.getinfo(path).compress_type != zipfile.ZIP_STORED or release.read(path) != clip.read_bytes():
+                    raise ValueError(f"Unexpected or compressed speed test sample: {path}")
+            for lang in ("ar", "en", "fa", "hi", "ru", "zh", "en-pairs", "ru-pairs"):
                 path = f"glide/{lang}.gld"
                 if release.read("assets/" + path) != (combined / "app/build/generated/releaseSpeechAssets" / path).read_bytes():
                     raise ValueError(f"Unexpected dictionary: {path}")

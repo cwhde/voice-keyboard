@@ -101,8 +101,8 @@ android {
         applicationId = "com.tyraen.voicekeyboard"
         minSdk = 24
         targetSdk = 34
-        versionCode = 95
-        versionName = "2.0.2"
+        versionCode = 99
+        versionName = "2.2.2"
         buildConfigField("boolean", "GLIDE_PREVIEW", "false")
         buildConfigField("boolean", "COMBINED_KEYBOARD", "false")
     }
@@ -236,7 +236,7 @@ androidComponents {
     onVariants { variant ->
         if (variant.name !in listOf("localPreview", "release")) return@onVariants
         val release = variant.name == "release"
-        variant.androidResources.aaptAdditionalParameters.addAll("-c", "ar,be,de,el,en,es,fi,fr,hi,it,ja,ko,pl,pt,ru,tr,zh")
+        variant.androidResources.aaptAdditionalParameters.addAll("-c", "ar,be,de,el,en,es,fa,fi,fr,hi,it,ja,ko,pl,pt,ru,tr,zh")
         variant.packaging.dex.useLegacyPackaging.set(true)
         if (release) variant.packaging.jniLibs.excludes.addAll("**/x86_64/libvkwhisper.so", "**/x86_64/libvktinyasr.so")
         val prefix = if (release) "release" else "preview"

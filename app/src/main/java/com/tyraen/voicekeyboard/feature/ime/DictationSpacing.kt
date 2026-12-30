@@ -20,17 +20,27 @@ object DictationSpacing {
      * the straight quotes `"` `'`, which are as often opening as closing) hugs the text that
      * follows, so an address, a handle, a hyphenated word or a quotation is not torn apart.
      */
-    private const val SPACE_AFTER = ".,;:!?…)]}»”’%"
+    private const val SPACE_AFTER = ".,;:!?،؛؟…)]}»”’%٪"
 
     /** Closers and sentence punctuation that should hug the text before them. */
-    private const val NO_SPACE_BEFORE = ".,;:!?)]}»\"'”’…"
+    private const val NO_SPACE_BEFORE = ".,;:!?،؛؟٪\u200C)]}»\"'”’…"
 
     fun decide(before: CharSequence?, after: CharSequence?, wantTrailing: Boolean): Padding {
         val prev = before?.lastOrNull()
         val next = after?.firstOrNull()
-        val leading = prev != null && (prev.isLetterOrDigit() || prev in SPACE_AFTER)
-        val trailing = wantTrailing && (next == null || (!isSpace(next) && next !in NO_SPACE_BEFORE))
+        val leading = prev != null && (prev.isLetterOrDigit() || prev in SPACE_AFTER || isWordMark(prev))
+        val trailing = wantTrailing &&
+            (next == null || (!isSpace(next) && next !in NO_SPACE_BEFORE && !isWordMark(next)))
         return Padding(leading, trailing)
+    }
+
+    // The editor only supplies one character. A vowel sign or accent can hide the final letter.
+    // Keep variation selectors and emoji keycaps from turning a symbol into a word boundary.
+    private fun isWordMark(c: Char): Boolean = when (c.category) {
+        CharCategory.NON_SPACING_MARK -> c !in '\uFE00'..'\uFE0F'
+        CharCategory.COMBINING_SPACING_MARK -> true
+        CharCategory.ENCLOSING_MARK -> c != '\u20E3'
+        else -> false
     }
 
     /** Whether a punctuation key should swallow the character before the cursor (our trailing space). */

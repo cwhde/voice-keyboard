@@ -44,16 +44,16 @@ class LocalPreviewApp : DictationApp(), OnDeviceSpeech, KeyboardNotices {
 
     private val earlyScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     internal val liveProgress = MutableStateFlow<Int?>(null)
-    internal var earlyGiga: Boolean
+    internal var transcribeWhileRecording: Boolean
         get() = options.getBoolean("earlyGiga", true)
         set(value) { options.edit().putBoolean("earlyGiga", value).apply() }
 
     override fun beginEarly(route: OnDeviceSpeech.Route): OnDeviceSpeech.Early? {
         SpeechBenchmark.interruptForDictation()
         val model = LocalModels.all.find { it.id == route.model } ?: return null
-        if (model.engine != Engine.GIGA) return null
+        if (!model.engine.supportsEarly) return null
         return GigaCapture(
-            earlyScope, earlyGiga, SystemClock::elapsedRealtime,
+            earlyScope, transcribeWhileRecording, SystemClock::elapsedRealtime,
             display = { liveProgress.value = it },
             recognize = { file, offset, available -> LocalRecognition.next(this, model, file, offset, available) },
             finish = { file, config, capture ->
@@ -87,14 +87,9 @@ class LocalPreviewApp : DictationApp(), OnDeviceSpeech, KeyboardNotices {
             ?: fallback.takeIf { it in LanguagePlan.codes } ?: "en"
     }
 
-    fun language(model: Model): String {
-        val device = defaultLanguage()
-        val saved = options.getString(languageKey(model), null)
-        if (model.engine == Engine.WHISPER) return saved ?: if (device == "ru") "ru" else "auto"
-        if (model.id == "tinyasr" && saved == "uk") return saved
-        return LanguagePlan.route(model, saved ?: options.getString("language", null)
-            ?.takeIf { it in LanguagePlan.languages(model) } ?: device)
-    }
+    fun language(model: Model): String = LanguagePlan.storedRoute(
+        model, options.getString(languageKey(model), null), options.getString("language", null), defaultLanguage()
+    )
 
     val choiceRevision get() = options.getLong("choiceRevision", 0L)
 

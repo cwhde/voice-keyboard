@@ -12,9 +12,20 @@ internal object GlideLayouts {
     fun resolve(code: String): QuickCorrectionLayout? = if (code == "zh") pinyin
         else QuickCorrectionLayouts.resolve(code)?.let(GlideSpelling::layoutFor)
 
-    private val supported = setOf("en", "ru", "ar", "hi", "zh")
+    private val supported = setOf("en", "ru", "ar", "fa", "hi", "zh")
     val count get() = supported.size
     fun supports(code: String) = code in supported
+
+    /** A recent layout wins even if it is only used for typing. Null opens the picker. */
+    fun quickSwitch(current: String, previous: String?, languages: List<String>, ui: String): QuickCorrectionLayout? =
+        (sequenceOf(previous) + languages.asSequence() + sequenceOf(ui, "en"))
+            .filterNotNull().filter { it != current }.firstNotNullOfOrNull(::resolve)
+
+    fun rightToLeft(code: String) = code == "ar" || code == "fa"
+
+    /** Put the best word in the middle of a short trio, first in a scrolling strip. */
+    fun suggestionOrder(count: Int, scrolling: Boolean): List<Int> =
+        if (!scrolling && count == 3) listOf(1, 0, 2) else (0 until count).toList()
 
     private fun configured(codes: List<String>) = codes.distinct().mapNotNull(::resolve)
 

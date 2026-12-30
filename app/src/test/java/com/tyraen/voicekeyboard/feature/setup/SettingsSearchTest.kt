@@ -19,7 +19,7 @@ class SettingsSearchTest {
         val models = settingKeywords(R.string.guide_models) { "Офлайн на телефоне" }
         val gestures = settingKeywords(R.string.typing_glide) { "свайп жесты" }
         val providers = settingKeywords(R.string.preset_label) { error("Only built-in names") }
-        for (engine in listOf("Whisper", "GigaAM", "Parakeet", "TinyASR")) {
+        for (engine in listOf("Whisper", "GigaAM", "Parakeet", "TinyASR", "Transcribe", "Nano")) {
             assertTrue(matchesSetting("офлайн $engine", "Модели", "Язык", models))
             assertFalse(matchesSetting(engine, "Набор", "Клавиатура", gestures))
         }
@@ -27,6 +27,23 @@ class SettingsSearchTest {
         assertTrue(matchesSetting("Gemini", "Провайдер", "Сервер", providers))
         assertFalse(matchesSetting("TinyASR", "Провайдер", "Сервер", providers))
         assertEquals("", settingKeywords(R.string.settings_api_key) { error("Never read a field") })
+    }
+
+    @Test fun savedTextButtonsAreSearchableByEitherPhysicalSide() {
+        val links = settingLinks(GuideMode(localEnabled = true, serverReady = false), true, UpdateChannel.STABLE) { true }
+        val link = links.single { it.title == R.string.settings_saved_actions_position }
+        assertEquals(GuidePage.KEYBOARD, link.page)
+        assertEquals(R.id.spinnerSavedActions, link.target)
+        val keywords = settingKeywords(link.title) {
+            when (it) {
+                R.string.settings_saved_actions_left -> "Слева"
+                R.string.settings_saved_actions_right -> "Справа"
+                else -> error("Unexpected keyword")
+            }
+        }
+        for (side in listOf("слева", "справа")) {
+            assertTrue(matchesSetting("кнопок $side", "Расположение кнопок в сохранённых текстах", "Клавиатура", keywords))
+        }
     }
 
     @Test fun localModeKeepsProfileEditingAndHidesServerOnlyToolsEvenWithSavedKeys() {
