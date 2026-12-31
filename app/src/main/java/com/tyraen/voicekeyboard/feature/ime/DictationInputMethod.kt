@@ -35,6 +35,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.R
+import com.tyraen.voicekeyboard.core.locale.LocalLanguageNames
 import com.tyraen.voicekeyboard.app.ServiceLocator
 import com.tyraen.voicekeyboard.core.config.AdvancedPreferences
 import com.tyraen.voicekeyboard.core.config.ThemeManager
@@ -544,16 +545,16 @@ class DictationInputMethod : InputMethodService() {
 
         if (::orchestrator.isInitialized) {
             orchestrator.viewVisible = true
-            // Quick setup opens this field automatically. Only a mic gesture starts its first recording.
-            val skipAutoStart = returningFromModeSetup || currentInputEditorInfo?.let {
-                it.packageName == packageName && it.privateImeOptions == SettingsMode.QUICK_EDITOR
-            } == true
+            // Both setup editors require a mic gesture. Search starts on letters when enabled.
+            val ownEditor = currentInputEditorInfo?.takeIf { it.packageName == packageName }?.privateImeOptions
+            val searching = ownEditor == SettingsMode.LANGUAGE_SEARCH
+            val skipAutoStart = returningFromModeSetup || searching || ownEditor == SettingsMode.QUICK_EDITOR
             returningFromModeSetup = false
             if (orchestrator.isLocalEnabled()) {
                 refreshPostProcessingUI()
                 refreshLanguageKey()
             }
-            if (advancedPreferences.lettersFirst && advancedPreferences.quickCorrectionEnabled) {
+            if ((searching || advancedPreferences.lettersFirst) && advancedPreferences.quickCorrectionEnabled) {
                 // Starting on letters must never open the microphone behind the keyboard.
                 orchestrator.loadPreferences()
                 quickCorrectionPanel?.show()
@@ -940,11 +941,13 @@ class DictationInputMethod : InputMethodService() {
         val current = if (local) active?.code else orchestrator.getActiveLanguage()
         val code = current?.takeIf { if (local) pairs.size > 1 else orchestrator.getLanguageCodes().size > 1 }
         val language = active?.label() ?: code?.let(TranscriptionLocale::longLabel)
-        val description = getString(R.string.cd_dictation_language) + (language?.let { ", $it" } ?: "")
-        panel.updateLanguageKey(current.orEmpty(), visible = code != null)
+        val description = panel.btnLanguage.context.getString(R.string.cd_dictation_language) +
+            (language?.let { ", $it" } ?: "")
+        val key = if (local && current != null) LocalLanguageNames.key(current) else current.orEmpty()
+        panel.updateLanguageKey(key, visible = code != null)
         panel.btnLanguage.isEnabled = !local || orchestrator.currentPhase !is InputPhase.Capturing
         panel.btnLanguage.contentDescription = description
-        quickCorrectionPanel?.setDictationKey(code, description)
+        quickCorrectionPanel?.setDictationKey(code?.let { key }, description)
     }
 
     private fun suspendAutomaticReturn() {
@@ -967,8 +970,12 @@ class DictationInputMethod : InputMethodService() {
         }
     }
 
-    private fun OnDeviceSpeech.Shortcut.label() =
-        (TranscriptionLocale.resolve(code)?.displayName ?: code.uppercase()) + " · " + title
+    private fun OnDeviceSpeech.Shortcut.label(): String {
+        val ui = panel.btnLanguage.context
+        val language = if (code == "auto") ui.getString(R.string.dictation_auto)
+            else LocalLanguageNames.display(ui, code, explicitScript)
+        return "$language · $title"
+    }
 
     private fun bindLanguageKey(key: Button) {
         val owner = orchestrator
@@ -1183,7 +1190,7 @@ class DictationInputMethod : InputMethodService() {
                     if (letters == null) owner.pressMicrophone()
                     else {
                         startRevision = owner.pendingMicrophoneStart()
-                        button.postDelayed(startHeld, ViewConfiguration.getLongPressTimeout().toLong())
+                        button.postDelayed(startHeld, letterMicHoldDelayMs(ViewConfiguration.getLongPressTimeout()))
                     }
                 }
                 MotionEvent.ACTION_MOVE -> if (!inside(event, event.findPointerIndex(pointer))) cancelTouch()

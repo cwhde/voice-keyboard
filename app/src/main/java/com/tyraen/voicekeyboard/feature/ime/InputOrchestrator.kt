@@ -348,7 +348,8 @@ class InputOrchestrator(
             server = loaded?.let(::serverLabel),
             loading = loaded == null,
             provider = loaded?.let { DictationMode.providerName(it.endpoint) },
-            canSwitch = onDevice != null
+            canSwitch = onDevice != null,
+            route = onDevice?.selectedRoute()
         )
     }
 
@@ -652,7 +653,7 @@ class InputOrchestrator(
                 silenceAutoStopEnabled && (route != null || !toggles.terminalActive)
         )
         lateinit var identity: ProcessingQueue.WorkIdentity
-        identity = processingQueue.reserveDictation {
+        identity = processingQueue.reserveDictation(local = route != null) {
             if (captureIdentity == identity) cancelCapture()
         }
         captureIdentity = identity

@@ -32,6 +32,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.core.config.DictationMode
 import com.tyraen.voicekeyboard.R
+import com.tyraen.voicekeyboard.core.locale.LocalLanguageNames
 import com.tyraen.voicekeyboard.core.config.ConnectionChecks
 import com.tyraen.voicekeyboard.core.config.EndpointProfile
 import com.tyraen.voicekeyboard.core.config.ProviderPresets
@@ -51,6 +52,7 @@ internal interface KeyboardNotices {
 
 internal const val RESULT_SETUP_LATER = Activity.RESULT_FIRST_USER
 internal const val RESULT_OTHER_OPTIONS = Activity.RESULT_FIRST_USER + 1
+internal const val RESULT_QUICK_DONE = Activity.RESULT_FIRST_USER + 2
 internal const val EXTRA_QUICK_START = "quick_start"
 
 /** Clearing a saved key is an explicit profile edit, never a successful connection test. */
@@ -131,6 +133,11 @@ internal class SetupGuide(
     private var pendingPage: GuidePage? = null
     private var lastLocalMode: Boolean? = null
     private val localSettings = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        // Only an explicit Done after quick setup closes the launcher as well as the trial.
+        if (it.resultCode == RESULT_QUICK_DONE) {
+            host.finish()
+            return@registerForActivityResult
+        }
         // The local wizard alone commits the choice. Back leaves the chooser in place.
         val next = when (it.resultCode) {
             Activity.RESULT_OK, RESULT_SETUP_LATER -> GuidePage.HOME
@@ -640,13 +647,13 @@ internal class SetupGuide(
             heading.item(label(R.string.guide_new), primary = true) { navigate(GuidePage.START) }
         }
         if (configured) {
-            val code = if (mode.onDevice) {
-                device?.shortcuts()?.firstOrNull { it.active }?.code
-            } else host.serverLanguage()
+            val local = if (mode.onDevice) device?.shortcuts()?.firstOrNull { it.active } else null
+            val code = if (mode.onDevice) local?.code else host.serverLanguage()
             val locale = host.resources.configuration.locales[0]
             val language = if (code.isNullOrBlank() || code == "auto") {
                 label(R.string.dictation_auto)
-            } else TranscriptionLocale.displayNameIn(code, locale).replaceFirstChar { it.titlecase(locale) }
+            } else if (local != null) LocalLanguageNames.display(locale, code, local.explicitScript)
+            else TranscriptionLocale.displayNameIn(code, locale).replaceFirstChar { it.titlecase(locale) }
             heading.item(label(R.string.cd_dictation_language), language, icon = R.drawable.ic_guide_languages) {
                 if (mode.onDevice) openLocal(wizard = true, pickLanguage = true)
                 else host.chooseServerLanguage()

@@ -1,13 +1,15 @@
-v2.2.2 — Right-to-left fixes and layout switching
+v2.3.1 — Fix for missing first words in TinyASR
 
-The keyboard remembers your last two layouts across restarts. If no second layout matches your language settings, the switch key opens the layout list. Whisper detects the language automatically when no language is saved.
+Fixed a bug that could cause TinyASR to miss the first words of a recording even after the recording indicator appeared.
 
-In Arabic and Persian, **Saved texts** buttons default to the left and scrolling suggestions start on the right. Arabic setup arrows now point left. Dictation keeps words separate after vowel marks and accents.
+On the letter keyboard, holding the microphone now starts recording sooner. A quick tap still opens the voice panel.
 
-**Upgrading** — Install over your current copy. Your choice of left or right stays in place. Choose **Automatic** to follow the interface language. Importing keyboard settings saved with **Automatic** requires 2.2.2 or later.
+**Upgrading** — Install over your current copy. Your downloaded models, language choices and settings stay in place.
 
 **Download and source**
 
-[VoiceKeyboard.apk](https://github.com/cwhde/voice-keyboard/releases/download/v2.2.2/VoiceKeyboard.apk) · [2.2.2 application source](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.2.2.zip) · [Shared dependency archive](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/cwhde/voice-keyboard/blob/v2.2.2/SOURCE.md)
+[VoiceKeyboard.apk](https://github.com/rustemar/voice-keyboard/releases/download/v2.3.1/VoiceKeyboard.apk) · [2.3.1 application source](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.3.1.zip) · [Shared dependency archive](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/rustemar/voice-keyboard/blob/v2.3.1/SOURCE.md)
 
-Use the v2.2.2 source for the application and the alpha.3 archive only for dependencies.
+Use the v2.3.1 source for the application and the alpha.3 archive only for dependencies.
+
+Thanks to @markokocic for [reporting the missing first words](https://github.com/rustemar/voice-keyboard/issues/34) in English, German and Serbian and describing how the first dictation differed from the next one.
