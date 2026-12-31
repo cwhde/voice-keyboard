@@ -1,8 +1,10 @@
 # Voice Keyboard
 
+[![Get it on Obtainium](https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/badges/get-on-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/cwhde/voice-keyboard)
+
 Voice Keyboard is an open-source Android speech-to-text keyboard with offline dictation and swipe typing. On Android 10+ with 64-bit ARM, tap **Download and start** on first launch to [set up offline dictation](#setup) without an account or API key. On Android 7.0+, you can also use your own server or a provider for automatic speech recognition (ASR).
 
-[**Download the latest stable APK**](https://github.com/rustemar/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/rustemar/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](#faq) · [Source and build instructions](SOURCE.md)
+[**Download the latest stable APK**](https://github.com/cwhde/voice-keyboard/releases/latest/download/VoiceKeyboard.apk) · [Release notes](https://github.com/cwhde/voice-keyboard/releases/latest) · [F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/) · [Website](https://voice.rustemar.dev/) · [FAQ](#faq) · [Source and build instructions](SOURCE.md)
 
 | Choose | What you need | Where your speech goes |
 | --- | --- | --- |
@@ -294,7 +296,7 @@ To skip this prompt for all apps that open the window, turn on **Other settings 
 
 The window returns one transcript even when a keyboard asks to split speech at pauses. The calling keyboard inserts the text.
 
-**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. You can [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this workaround in an earlier version on GrapheneOS](https://github.com/rustemar/voice-keyboard/issues/24#issuecomment-7812257383).
+**SwiftKey on Android 17.** If the field stays empty after you dictate through SwiftKey’s microphone, choose Voice Keyboard from Android’s keyboard list. You can [start recording and switch back automatically](#start-recording-and-switch-back-automatically). [plbonneville confirmed this workaround in an earlier version on GrapheneOS](https://github.com/cwhde/voice-keyboard/issues/24#issuecomment-7812257383).
 
 Apps with their own recognizer can bypass both routes. Both routes send audio to the active speech server using the caller’s requested language or the device language by default. They return the final transcript to the caller and skip the backup profile, keyboard vocabulary, replacements, post-processing, recent context, clipboard delivery and delayed retries. Each session allows up to 45 seconds of recording and 45 seconds for the provider request. A pause ends recording automatically. The provider must be reachable. The service declines direct requests for segmented sessions. Neither route supports offline recognition, partial results or audio supplied by the caller.
 
@@ -305,8 +307,8 @@ Voice Keyboard declares Android’s `QUERY_ALL_PACKAGES` permission so the speec
 The Android package for Voice Keyboard is `com.tyraen.voicekeyboard`. Offline dictation and gesture typing require version 2.0 or later.
 
 - **[F-Droid](https://f-droid.org/packages/com.tyraen.voicekeyboard/)** manages installation and updates through your F-Droid client. New releases can take longer to appear there.
-- **[GitHub Releases](https://github.com/rustemar/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Stable versions skip previews. Automatic checks are off on a fresh install. Turn on **Advanced settings** to find **Check GitHub for updates** and the manual **Check for updates** button. GitHub updates bypass F-Droid review. You choose whether to download and install them.
-- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/rustemar/voice-keyboard`.
+- **[GitHub Releases](https://github.com/cwhde/voice-keyboard/releases/latest)** offers the latest stable `VoiceKeyboard.apk`. Stable versions skip previews. Automatic checks are off on a fresh install. Turn on **Advanced settings** to find **Check GitHub for updates** and the manual **Check for updates** button. GitHub updates bypass F-Droid review. You choose whether to download and install them.
+- **[Obtainium](https://github.com/ImranR98/Obtainium/releases)** can track the GitHub releases for you. In Obtainium, tap **Add App** and paste `https://github.com/cwhde/voice-keyboard`.
 
 If an in-app download stops or you tap **Cancel**, choose **Update** again to resume it. Clearing the app cache or choosing a different release starts a fresh download. Before opening the Android installer, Voice Keyboard checks the APK size, SHA-256, package name, version and signing certificates. If verification fails, use the same distribution channel you installed from. Keep Play Protect enabled.
 
@@ -345,7 +347,7 @@ If an in-app download stops or you tap **Cancel**, choose **Update** again to re
 
 ## Building from source
 
-For the complete APK, follow the [source and build instructions](SOURCE.md). The [2.3.1 application snapshot](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.3.1.zip) contains the app, build scripts and a manifest. The restoration tool verifies and extracts 128 unchanged dependency files from the [shared source archive](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip). It ignores the older application code in that archive.
+For the complete APK, follow the [source and build instructions](SOURCE.md). The [2.3.1 application snapshot](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.3.1.zip) contains the app, build scripts and a manifest. The restoration tool verifies and extracts 128 unchanged dependency files from the [shared source archive](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip). It ignores the older application code in that archive.
 
 For a quick development build of the server keyboard, use JDK 17 and Android SDK Platform 34. Set `ANDROID_HOME` or specify `sdk.dir` in `local.properties`.
 
