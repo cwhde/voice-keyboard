@@ -10,8 +10,8 @@ Fixed a crash when loading damaged settings.
 
 **Download and source**
 
-[VoiceKeyboard.apk](https://github.com/rustemar/voice-keyboard/releases/download/v2.4.2/VoiceKeyboard.apk) · [2.4.2 application source](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.4.2.zip) · [Shared dependency archive](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/rustemar/voice-keyboard/blob/v2.4.2/SOURCE.md)
+[VoiceKeyboard.apk](https://github.com/cwhde/voice-keyboard/releases/download/v2.4.2/VoiceKeyboard.apk) · [2.4.2 application source](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.4.2.zip) · [Shared dependency archive](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip) · [Build instructions](https://github.com/cwhde/voice-keyboard/blob/v2.4.2/SOURCE.md)
 
 Use the v2.4.2 source for the application and the alpha.3 archive only for dependencies.
 
-Thanks to @nukeador for suggesting a [recording timer](https://github.com/rustemar/voice-keyboard/issues/39) and sharing [examples of search terms for settings](https://github.com/rustemar/voice-keyboard/issues/40).
+Thanks to @nukeador for suggesting a [recording timer](https://github.com/cwhde/voice-keyboard/issues/39) and sharing [examples of search terms for settings](https://github.com/cwhde/voice-keyboard/issues/40).

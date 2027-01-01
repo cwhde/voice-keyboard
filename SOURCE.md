@@ -3,9 +3,9 @@
 The application and its dependencies are available without signing in. For
 2.4.2, use these two downloads together.
 
-1. [Application, Gradle wrapper, build scripts, model catalog and notices](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.4.2.zip)
+1. [Application, Gradle wrapper, build scripts, model catalog and notices](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.4.2.zip)
    from the exact release tag. Extract this ZIP and open its project directory.
-2. [Shared dependency sources](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip)
+2. [Shared dependency sources](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip)
    with SHA-256 `98a7ca084207298bfce7416b7f28ed455a25c889db40c4737b227dead3bf788e`.
    The command below downloads this file once and caches it by digest. It reads
    only the 128 files listed in [the manifest](tools/sources/files.tsv).
