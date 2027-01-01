@@ -12,12 +12,15 @@ if [[ -z "$sdk" && -f "$root/local.properties" ]]; then
 fi
 tools="$sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
 python3 "$here/prepare.py"
+echo "ec9f63396528f6cdd334b81620dc48c1bb9c0f6d0d1329cf3667b066a64d719b  $here/tinylid.h" | sha256sum --check
 cmp "$work/source/LICENSE" "$root/app/src/localPreview/assets/third_party/tinyasr-LICENSE.txt"
 
 # Leave the verified dependency archive inputs intact across repeated builds.
 rm -rf "$work/patched"
 cp -R "$work/source" "$work/patched"
 patch --batch --fuzz=0 -p1 -d "$work/patched" < "$here/keep-speech-onset.patch"
+patch --batch --fuzz=0 -p1 -d "$work/patched" < "$here/live-commits.patch"
+patch --batch --fuzz=0 -p1 -d "$work/patched" < "$here/zapformer-preview.patch"
 
 abis=(arm64-v8a)
 if [[ "${ARM64_ONLY:-false}" != true ]]; then abis+=(x86_64); fi
@@ -40,7 +43,7 @@ for abi in "${abis[@]}"; do
     "$tools/llvm-strip" --strip-unneeded "$library"
     "$tools/llvm-readelf" -lW "$library" | awk '$1 == "LOAD" {count++; if ($NF != "0x4000") exit 1} END {if (!count) exit 1}'
     symbols="$("$tools/llvm-nm" -D --defined-only "$library" | awk '{print $NF}')"
-    for method in Decode Cancel; do
+    for method in DecodeRange Detect Cancel Open Push Close; do
         grep -Fx "Java_com_tyraen_voicekeyboard_local_TinyAsrEngine_native$method" <<< "$symbols"
     done
     cp "$library" "$dest/"

@@ -56,6 +56,11 @@ object CorrectionKeyboardGeometry {
         return if (constrained) (viewport - editorReserve).coerceAtLeast(1) else viewport
     }
 
+    /** Keep the mic at its original height. Share any remaining shortage
+     * across the alphabet rows and the space bar before scrolling. */
+    fun fitAlphabetKeys(available: Int, fixed: Int, normal: Int, minimum: Int, alphabetRows: Int = 3): Int =
+        ((available - fixed) / (alphabetRows + 1)).coerceIn(minimum, normal)
+
     fun sheetHeight(
         header: Int, instruction: Int, keyRows: Int, keyHeight: Int, rowGap: Int,
         padding: Int, available: Int

@@ -22,6 +22,7 @@
     <string name="status_idle">Нажмите или удерживайте микрофон</string>
     <string name="status_recording">Запись\u2026</string>
     <string name="status_transcribing">Распознавание\u2026</string>
+    <string name="status_no_text_recognized">Текст не распознан</string>
     <string name="status_error">Ошибка: %s</string>
     <string name="settings_title">Настройки Voice Keyboard</string>
     <string name="settings_api_key">API-ключ для распознавания речи</string>
@@ -122,7 +123,7 @@
     <string name="pp_prompt_shorten_label">Промпт сокращения</string>
     <string name="pp_prompt_emoji_label">Промпт эмодзи</string>
     <string name="pp_prompt_suffix_label">Инструкция вывода</string>
-    <string name="pp_prompt_suffix_hint">Добавляется к каждому промпту</string>
+    <string name="pp_prompt_suffix_hint">Добавляется к промптам только в режиме «На сервере»</string>
     <string name="pp_translate">Перевод</string>
     <string name="pp_translate_into">Перевести на %1$s</string>
     <string name="pp_translate_title">Перевод</string>

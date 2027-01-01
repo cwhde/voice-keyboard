@@ -22,6 +22,7 @@
     <string name="status_idle">Napauta mikrofonia tai pidä sitä painettuna</string>
     <string name="status_recording">Nauhoitetaan\u2026</string>
     <string name="status_transcribing">Litteroidaan\u2026</string>
+    <string name="status_no_text_recognized">Tekstiä ei tunnistettu</string>
     <string name="status_error">Virhe: %s</string>
     <string name="settings_title">Voice Keyboard -asetukset</string>
     <string name="settings_api_key">Puheentunnistuksen API-avain</string>
@@ -122,7 +123,7 @@
     <string name="pp_prompt_shorten_label">Lyhennys-prompti</string>
     <string name="pp_prompt_emoji_label">Emoji-prompti</string>
     <string name="pp_prompt_suffix_label">Tulosohje</string>
-    <string name="pp_prompt_suffix_hint">Lisätään jokaiseen promptiin</string>
+    <string name="pp_prompt_suffix_hint">Lisätään prompteihin vain palvelintilassa</string>
     <string name="pp_translate">Käännä</string>
     <string name="pp_translate_into">Käännä kielelle %1$s</string>
     <string name="pp_translate_title">Käännös</string>

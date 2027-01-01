@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -28,8 +29,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.catch
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.tyraen.voicekeyboard.core.config.isKeyboardEnabled
 import com.tyraen.voicekeyboard.BuildConfig
+import com.tyraen.voicekeyboard.app.ServiceLocator
+import com.tyraen.voicekeyboard.feature.postprocessing.localRecipient
+import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingActivity
 import com.tyraen.voicekeyboard.core.config.DictationMode
 import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.core.locale.LocalLanguageNames
@@ -42,6 +48,7 @@ import com.tyraen.voicekeyboard.core.ui.useReadableActionLabel
 import com.tyraen.voicekeyboard.core.config.EndpointProfiles
 import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech
 import com.tyraen.voicekeyboard.feature.update.UpdateChannel
+import com.tyraen.voicekeyboard.feature.vocabulary.VocabularyActivity
 import java.io.IOException
 
 /** Bundled notices remain available when this device cannot run offline speech. */
@@ -67,7 +74,7 @@ internal fun profileSaveAction(configured: Boolean, hasSavedKey: Boolean, wizard
 /** Navigation state never contains keys, credentials, or copies of editable form fields. */
 internal enum class GuidePage(val step: Int = 0) {
     HOME, QUICK, START(1), SERVICE(2), SERVER(2), ENABLE(3),
-    PROFILES, KEYBOARD, RECORDING, TEXT, MORE, TEST;
+    PROFILES, KEYBOARD, RECORDING, TEXT, MORE, ABOUT, TEST;
 
     fun back() = when (this) {
         SERVICE, SERVER -> START
@@ -129,6 +136,7 @@ internal class SetupGuide(
     private val updateOptions = host.findViewById<LinearLayout>(R.id.aboutOptions)
     private val footer = host.findViewById<LinearLayout>(R.id.setupFooter)
     private val finishArea = host.findViewById<LinearLayout>(R.id.setupFinishArea)
+    private var homeScrollY = state?.getInt("home_scroll_y") ?: 0
     private var page: GuidePage? = null
     private var pendingPage: GuidePage? = null
     private var lastLocalMode: Boolean? = null
@@ -214,8 +222,30 @@ internal class SetupGuide(
         }
     }
 
+    private var recipient: String? = null
+    private var serverEditing: String? = null
+    private var textSettingsReady = false
+
     init {
         host.onBackPressedDispatcher.addCallback(host, back)
+        host.lifecycleScope.launch {
+            ServiceLocator.preferenceStore.postProcessingSettings
+                .catch { if (it !is IOException) throw it }
+                .collect { prefs ->
+                    val next = prefs.takeIf { it.permitsLocalRequest(it) }?.localRecipient(host)
+                    // Server editing uses the keyboard mode buttons, independently of local consent.
+                    val remote = prefs.takeIf { it.permitsRequest(it) }?.localRecipient(host)
+                    if (!textSettingsReady || recipient != next || serverEditing != remote) {
+                        recipient = next
+                        serverEditing = remote
+                        textSettingsReady = true
+                        if (page == GuidePage.HOME) refreshMode()
+                        val current = page
+                        if (current == GuidePage.START || current == GuidePage.ENABLE) show(current, restoring = true)
+                        if (device?.localEnabled == true) updateEditingHint()
+                    }
+                }
+        }
         scroll.isVisible = false
         listOf(R.id.setupTitle, R.id.inputDivider, R.id.recognitionTitle, R.id.keyboardDivider,
             R.id.btnKeyboardOptions, R.id.btnAboutOptions, R.id.aboutOptions).forEach { visible(it, false) }
@@ -260,6 +290,7 @@ internal class SetupGuide(
     }
 
     fun saveState(state: Bundle) {
+        state.putInt("home_scroll_y", if (page == GuidePage.HOME) scroll.scrollY else homeScrollY)
         state.putString("setup_page", pendingPage?.name ?: page?.name ?: saved)
         state.putString("setup_previous", previousStep.name)
     }
@@ -269,8 +300,7 @@ internal class SetupGuide(
         val granted = accepted && MicPermission.isGranted(host)
         mic?.setText(if (granted) R.string.guide_granted else R.string.guide_mic)
         mic?.isEnabled = !granted
-        val imm = host.getSystemService(InputMethodManager::class.java)
-        val enabled = imm?.enabledInputMethodList?.any { it.packageName == host.packageName } == true
+        val enabled = host.isKeyboardEnabled()
         keyboardEnabled = enabled
         micGranted = granted
         refreshReadiness()
@@ -300,6 +330,7 @@ internal class SetupGuide(
     }
 
     private fun go(next: GuidePage, test: Boolean, target: Int = 0) {
+        if (page == GuidePage.HOME) homeScrollY = scroll.scrollY
         if (next == GuidePage.ENABLE) previousStep = page ?: GuidePage.START
         if (next == GuidePage.HOME) SettingsMode.markSeen(host)
         if (page == GuidePage.MORE || page == GuidePage.TEST) leaveTest()
@@ -308,8 +339,13 @@ internal class SetupGuide(
         show(next, test = test)
         scroll.doOnPreDraw {
             if (page != next) return@doOnPreDraw
-            val field = if (target == 0) null else host.findViewById<View>(target)
-            if (field == null || !field.isShown) scroll.scrollTo(0, 0)
+            val field = if (target == 0) null else host.findViewById<View>(target)?.let {
+                // A disabled typing preference can only be changed through its parent switch.
+                if (next == GuidePage.KEYBOARD && !it.isEnabled && target in setOf(
+                        R.id.switchGestureTyping, R.id.switchCapitalizeSentences, R.id.switchLettersFirst
+                    )) host.findViewById<View>(R.id.switchQuickCorrection) else it
+            }
+            if (field == null || !field.isShown) scroll.scrollTo(0, if (next == GuidePage.HOME) homeScrollY else 0)
             else {
                 // Include the label above the control, without focusing an editor or opening the IME.
                 val bounds = Rect()
@@ -328,7 +364,8 @@ internal class SetupGuide(
         back.isEnabled = next != GuidePage.HOME
         header.isVisible = next != GuidePage.HOME
         val content = scroll.getChildAt(0)
-        content.setPaddingRelative(dp(24), dp(if (header.isVisible) 12 else 24), dp(24), dp(24))
+        val side = host.resources.getDimensionPixelSize(R.dimen.settings_side)
+        content.setPaddingRelative(side, dp(if (header.isVisible) 8 else 16), side, dp(24))
         nextAction = null
         readiness = null
         heading.removeAllViews()
@@ -416,7 +453,9 @@ internal class SetupGuide(
             GuidePage.ENABLE, GuidePage.KEYBOARD -> {
                 header.setTitle(if (next == GuidePage.ENABLE) R.string.guide_input else R.string.settings_section_keyboard)
                 mic = heading.item(label(R.string.guide_mic), icon = R.drawable.ic_mic) { requestMic() }
-                if (next == GuidePage.KEYBOARD && BuildConfig.COMBINED_KEYBOARD) LocalTypingOptions.bind(host, heading)
+                if (next == GuidePage.KEYBOARD && BuildConfig.COMBINED_KEYBOARD) {
+                    LocalTypingOptions.bind(host, host.findViewById(R.id.setupLocalTyping))
+                }
                 if (next == GuidePage.ENABLE) {
                     val backup = profiles.checkedBackup(::needsCheck)
                     if (mode.serverReady) {
@@ -424,7 +463,7 @@ internal class SetupGuide(
                         val recipient = backup?.let {
                             host.getString(R.string.guide_backup, origin, it.displayOrigin())
                         } ?: origin
-                        heading.caption(host.getString(R.string.guide_destination, recipient))
+                        heading.caption(withEditingHint(host.getString(R.string.guide_destination, recipient)))
                     }
                     footer.caption(label(R.string.guide_done_hint))
                     later = footer.item(label(R.string.guide_later), plain = true) { navigate(GuidePage.HOME) }
@@ -458,6 +497,7 @@ internal class SetupGuide(
             GuidePage.RECORDING -> header.setTitle(R.string.guide_speech)
             GuidePage.TEXT -> header.setTitle(R.string.guide_text)
             GuidePage.MORE -> header.setTitle(R.string.guide_more)
+            GuidePage.ABOUT -> about()
             GuidePage.TEST -> {
                 header.setTitle(R.string.guide_try)
                 if (mode.useSavedServer) {
@@ -485,12 +525,18 @@ internal class SetupGuide(
         if (lastLocalMode == mode.localEnabled) return
         lastLocalMode = mode.localEnabled
         visible(R.id.setupServerTest, mode.showServerTools)
-        visible(R.id.btnPostProcessing, mode.showServerTools)
-        visible(R.id.txtPostProcessingHint, mode.showServerTools)
+        if (mode.onDevice) updateEditingHint()
+        else host.findViewById<TextView>(R.id.txtPostProcessingHint).setText(R.string.settings_postprocessing_hint)
         host.findViewById<View>(R.id.btnTestRecord).isEnabled = mode.showServerTools && editingAllowed()
         val diagnostics = host.findViewById<Button>(R.id.btnDiagnostics)
         diagnostics.setText(if (mode.onDevice) R.string.logs_section_title else R.string.settings_section_diagnostics)
         sections.setExpanded(R.id.btnDiagnostics, host.findViewById<View>(R.id.diagnosticsOptions).isVisible)
+    }
+
+    private fun updateEditingHint() {
+        host.findViewById<TextView>(R.id.txtPostProcessingHint).text = recipient?.let {
+            host.getString(R.string.local_pp_on, it)
+        } ?: if (textSettingsReady) label(R.string.local_pp_off) else ""
     }
 
     private fun openLocal(wizard: Boolean, pickLanguage: Boolean = false, test: Boolean = false, quick: Boolean = false) {
@@ -531,8 +577,12 @@ internal class SetupGuide(
         fun option(local: Boolean, title: Int, detail: String?) {
             val selected = detail != null && local == mode.onDevice
             val name = (if (selected) "✓ " else "") + label(title)
-            val subtitle = if (local && !advanced) label(R.string.simple_offline)
-                else detail ?: label(R.string.mode_setup)
+            val subtitle = when {
+                local && recipient != null && !mode.onDevice -> host.getString(R.string.local_edit_route, recipient)
+                detail == null -> label(R.string.mode_setup)
+                local && !advanced && recipient == null && textSettingsReady -> label(R.string.simple_offline)
+                else -> detail
+            }
             val button = row.item(name, subtitle, primary = selected) {
                 if (page != GuidePage.HOME || !editingAllowed() || selected) return@item
                 if (detail == null) return@item openModeSetup(local)
@@ -566,13 +616,44 @@ internal class SetupGuide(
         }
         option(true, R.string.guide_device, model)
         option(false, R.string.guide_remote, server)
-        heading.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        val hint = when {
-            mode.onDevice && model != null -> label(R.string.mode_local_hint)
-            mode.useSavedServer -> serverHint(profiles, backup)
-            else -> label(R.string.guide_not_configured)
+        heading.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        if (mode.onDevice && textSettingsReady && (model != null || recipient != null)) {
+            localEditingCard(recipient)
+        } else {
+            val hint = when {
+                mode.onDevice && model != null -> ""
+                mode.useSavedServer -> serverHint(profiles, backup)
+                else -> label(R.string.guide_not_configured)
+            }
+            heading.caption(hint).apply {
+                gravity = Gravity.CENTER
+                (layoutParams as LinearLayout.LayoutParams).apply {
+                    topMargin = 0
+                    bottomMargin = dp(16)
+                }
+            }
         }
-        heading.caption(hint).apply { gravity = Gravity.CENTER }
+    }
+
+    /** The same row opens the recipient before and after consent. Only revocation is immediate. */
+    private fun localEditingCard(destination: String?) {
+        val editing = heading.group()
+        val hint = if (destination == null) label(R.string.local_edit_private) else {
+            // The compact keyboard label uses a middle dot between audio and text in every locale.
+            host.getString(R.string.local_edit_route, destination).replaceFirst(" · ", "\n")
+        }
+        editing.item(label(R.string.pp_settings_title), hint, icon = R.drawable.ic_fix_text) {
+            if (editingAllowed()) host.findViewById<View>(R.id.btnPostProcessing).performClick()
+        }
+        if (destination == null) return
+        editing.item(label(R.string.local_edit_stop)) {
+            val result = PostProcessingActivity.stopLocalEditing()
+            host.lifecycleScope.launch {
+                if (result.await().isFailure) {
+                    Toast.makeText(host, R.string.settings_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }.setTextColor(color(R.color.settings_accent))
     }
 
     private fun serverLabel(profiles: EndpointProfiles, backup: EndpointProfile?) =
@@ -583,21 +664,25 @@ internal class SetupGuide(
     private fun serverHint(profiles: EndpointProfiles, backup: EndpointProfile?): String {
         val origin = profiles.active.displayOrigin()
         val recipient = backup?.let { host.getString(R.string.guide_backup, origin, it.displayOrigin()) } ?: origin
-        return host.getString(R.string.mode_remote_hint, recipient)
+        return withEditingHint(host.getString(R.string.mode_remote_hint, recipient))
     }
+
+    private fun withEditingHint(audio: String): String = serverEditing?.let {
+        audio + "\n" + host.getString(R.string.guide_text_recipient, it)
+    } ?: audio
 
     private fun LinearLayout.advancedSwitch() {
         addView(MaterialSwitch(host).apply {
             setText(R.string.settings_advanced)
             textSize = 16f
-            minHeight = dp(56)
+            minHeight = dp(52)
             setTextColor(color(R.color.text_primary))
             isChecked = advanced
             setOnCheckedChangeListener { _, checked ->
                 SettingsMode.setAdvanced(host, checked)
                 navigate(GuidePage.HOME)
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     }
 
     private fun refreshReadiness() {
@@ -605,7 +690,7 @@ internal class SetupGuide(
         when {
             !keyboardEnabled -> status.setText(R.string.keyboard_open_settings)
             !micGranted -> status.setText(R.string.guide_mic)
-            else -> status.text = "✓ " + label(R.string.simple_ready)
+            else -> status.text = listOf("✓", label(R.string.simple_ready)).joinToString(" ")
         }
         val ready = keyboardEnabled && micGranted
         status.isClickable = !ready
@@ -616,25 +701,7 @@ internal class SetupGuide(
     }
 
     private fun simpleHome(profiles: EndpointProfiles, mode: GuideMode, model: String?) {
-        heading.caption(label(R.string.app_name)).apply {
-            textSize = 26f
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTypeface(typeface, Typeface.BOLD)
-            ViewCompat.setAccessibilityHeading(this, true)
-        }
         val configured = mode.useSavedServer || (mode.onDevice && model != null)
-        if (configured) {
-            readiness = heading.caption("").apply {
-                gravity = Gravity.CENTER
-                textSize = 16f
-                setTypeface(typeface, Typeface.BOLD)
-                setOnClickListener {
-                    if (!keyboardEnabled) host.findViewById<View>(R.id.btnEnableKeyboard).performClick()
-                    else if (!micGranted) requestMic()
-                }
-            }
-            refreshReadiness()
-        }
         if (mode.hasDeviceEngine) {
             modePicker(profiles, mode, model)
         } else if (mode.useSavedServer) {
@@ -647,10 +714,22 @@ internal class SetupGuide(
             heading.item(label(R.string.guide_new), primary = true) { navigate(GuidePage.START) }
         }
         if (configured) {
+            readiness = heading.caption("").apply {
+                gravity = Gravity.CENTER
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setOnClickListener {
+                    if (!keyboardEnabled) host.findViewById<View>(R.id.btnEnableKeyboard).performClick()
+                    else if (!micGranted) requestMic()
+                }
+            }
+            refreshReadiness()
             val local = if (mode.onDevice) device?.shortcuts()?.firstOrNull { it.active } else null
             val code = if (mode.onDevice) local?.code else host.serverLanguage()
             val locale = host.resources.configuration.locales[0]
-            val language = if (code.isNullOrBlank() || code == "auto") {
+            val language = if (local?.code == OnDeviceSpeech.TINY_AUTO) {
+                label(R.string.tiny_auto) + " · " + LocalLanguageNames.summary(local.candidates.map { it.language })
+            } else if (code.isNullOrBlank() || code == "auto") {
                 label(R.string.dictation_auto)
             } else if (local != null) LocalLanguageNames.display(locale, code, local.explicitScript)
             else TranscriptionLocale.displayNameIn(code, locale).replaceFirstChar { it.titlecase(locale) }
@@ -663,29 +742,28 @@ internal class SetupGuide(
                 else navigate(GuidePage.TEST)
             }
         }
-        heading.advancedSwitch()
     }
 
     private fun home(profiles: EndpointProfiles, mode: GuideMode) {
+        heading.homeTitle(mode)
+        heading.advancedSwitch()
         val localModel = device?.localModelTitle
         if (!advanced) {
             simpleHome(profiles, mode, localModel)
             return
         }
-        heading.homeTitle(mode)
-        heading.advancedSwitch()
         val active = profiles.active
         if (mode.hasDeviceEngine) {
             modePicker(profiles, mode, localModel)
-            val hint = if (mode.onDevice && localModel == null) label(R.string.guide_choose_model) else null
-            heading.item(label(R.string.guide_models), hint, icon = R.drawable.ic_guide_languages) {
-                openLocal(wizard = false)
-            }
         } else {
-            heading.caption(if (mode.useSavedServer)
-                listOf(label(R.string.guide_remote), active.displayOrigin(), active.model)
+            val backup = profiles.checkedBackup(::needsCheck)
+            val origin = backup?.let {
+                host.getString(R.string.guide_backup, active.displayOrigin(), it.displayOrigin())
+            } ?: active.displayOrigin()
+            heading.caption(if (mode.useSavedServer) withEditingHint(
+                listOf(label(R.string.guide_remote), origin, active.model)
                     .filter { it.isNotBlank() }.joinToString(" · ")
-            else label(R.string.guide_not_configured))
+            ) else label(R.string.guide_not_configured))
         }
         fun display(profile: EndpointProfile) = profile.name.ifBlank { label(R.string.endpoint_profile_default) }
         val route = when {
@@ -696,26 +774,48 @@ internal class SetupGuide(
             } ?: display(active)
         }
         val servers = if (mode.hasDeviceEngine) R.string.guide_remote_profiles else R.string.guide_profiles
-        heading.item(label(servers), route, icon = R.drawable.ic_guide_cloud) {
-            navigate(GuidePage.PROFILES)
+        val speech = heading.group()
+        if (mode.hasDeviceEngine) {
+            val hint = if (mode.onDevice && localModel == null) label(R.string.guide_choose_model) else null
+            speech.item(label(R.string.guide_models), hint, icon = R.drawable.ic_guide_languages) {
+                openLocal(wizard = false)
+            }
         }
-        heading.item(label(R.string.guide_speech), icon = R.drawable.ic_silence_timer) { navigate(GuidePage.RECORDING) }
-        heading.item(label(R.string.settings_section_keyboard), icon = R.drawable.ic_keyboard_switch) { navigate(GuidePage.KEYBOARD) }
-        val textHint = if (mode.showServerTools) label(R.string.pp_settings_title) else null
-        heading.item(label(R.string.guide_text), textHint, icon = R.drawable.ic_fix_text) { navigate(GuidePage.TEXT) }
+        speech.item(label(servers), route, icon = R.drawable.ic_guide_cloud) { navigate(GuidePage.PROFILES) }
+        val preferences = heading.group()
+        preferences.item(label(R.string.guide_speech), icon = R.drawable.ic_silence_timer) { navigate(GuidePage.RECORDING) }
+        preferences.item(label(R.string.settings_section_keyboard), icon = R.drawable.ic_keyboard_switch) { navigate(GuidePage.KEYBOARD) }
+        val textHint = if (mode.onDevice && (localModel != null || recipient != null)) R.string.dictionary_section_replacements
+            else R.string.pp_settings_title
+        preferences.item(label(R.string.guide_text), label(textHint),
+            icon = R.drawable.ic_settings_dictionary) { navigate(GuidePage.TEXT) }
+        val tools = heading.group()
         val moreHint = listOf(label(R.string.transfer_title), label(R.string.logs_section_title)).joinToString(" · ")
-        heading.item(label(R.string.guide_more), moreHint, icon = R.drawable.ic_compact_panel) {
+        tools.item(label(R.string.guide_more), moreHint, icon = R.drawable.ic_compact_panel) {
             navigate(GuidePage.MORE)
         }
-        if (mode.useSavedServer) {
-            heading.item(label(R.string.guide_try), icon = R.drawable.ic_mic, primary = true) {
-                navigate(GuidePage.MORE, test = true)
+        if (BuildConfig.COMBINED_KEYBOARD) {
+            tools.item(label(R.string.settings_section_about), icon = R.drawable.ic_settings_about) {
+                navigate(GuidePage.ABOUT)
             }
         }
         val configured = (mode.onDevice && localModel != null) || mode.useSavedServer
-        heading.item(label(R.string.guide_open), if (configured && !mode.hasDeviceEngine) label(R.string.guide_change) else null,
-            icon = R.drawable.ic_retry, primary = !configured) { navigate(GuidePage.START) }
-        if (BuildConfig.COMBINED_KEYBOARD && UpdateChannel.forBuild(BuildConfig.BUILD_TYPE) == UpdateChannel.STABLE) {
+        if (configured) {
+            tools.item(label(R.string.guide_open), icon = R.drawable.ic_retry) { navigate(GuidePage.START) }
+        } else {
+            heading.item(label(R.string.guide_open), icon = R.drawable.ic_retry, primary = true) { navigate(GuidePage.START) }
+        }
+        if (mode.useSavedServer) {
+            heading.item(label(R.string.guide_try), icon = R.drawable.ic_mic, primary = true) {
+                navigate(GuidePage.TEST)
+            }
+        }
+        if (!BuildConfig.COMBINED_KEYBOARD) version()
+    }
+
+    private fun about() {
+        header.setTitle(R.string.settings_section_about)
+        if (UpdateChannel.forBuild(BuildConfig.BUILD_TYPE) == UpdateChannel.STABLE) {
             // Reuse the wired 1.x consent switch, disclosure, manual action and project link.
             (updateOptions.parent as? LinearLayout)?.removeView(updateOptions)
             updateOptions.isVisible = true
@@ -737,6 +837,10 @@ internal class SetupGuide(
                 setTextColor(color(R.color.status_text))
             }
         }
+        version()
+    }
+
+    private fun version() {
         val license = if (BuildConfig.COMBINED_KEYBOARD) " · GPLv3" else ""
         footer.caption(label(R.string.app_name) + " · " + BuildConfig.VERSION_NAME + license).apply {
             gravity = Gravity.CENTER
@@ -802,9 +906,11 @@ internal class SetupGuide(
     }
 
     private fun onDeviceOption(primary: Boolean) {
-        val hint = if (support == LocalSpeechSupport.LIMITED_MEMORY) R.string.guide_low
-            else R.string.guide_on_device_hint
-        heading.item(label(R.string.guide_device), label(hint),
+        val hint = listOfNotNull(
+            label(R.string.guide_low).takeIf { support == LocalSpeechSupport.LIMITED_MEMORY },
+            recipient?.let { host.getString(R.string.local_edit_route, it) }
+        ).joinToString("\n").ifBlank { if (textSettingsReady) label(R.string.guide_on_device_hint) else "" }
+        heading.item(label(R.string.guide_device), hint,
             icon = R.drawable.ic_mic, primary = primary) { openLocal(wizard = true) }
     }
 
@@ -820,13 +926,22 @@ internal class SetupGuide(
     private fun openSetting(link: SettingLink) {
         if (page != GuidePage.HOME) return
         when (link.target) {
-            R.id.btnCheckUpdate, R.id.switchUpdateCheck -> {
-                val control = host.findViewById<View>(link.target)
-                control.requestRectangleOnScreen(Rect(0, 0, control.width, control.height), false)
+            R.id.btnTransferSettings -> host.findViewById<View>(link.target).performClick()
+            R.id.btnVocabulary, R.id.btnPostProcessing, R.id.btnAdvancedSettings -> {
+                val destination = when (link.target) {
+                    R.id.btnVocabulary -> VocabularyActivity::class.java
+                    R.id.btnPostProcessing -> PostProcessingActivity::class.java
+                    else -> AdvancedSettingsActivity::class.java
+                }
+                host.startActivity(Intent(host, destination).putExtra(SettingsMode.EXTRA_SECTION, link.title))
             }
-            R.id.btnVocabulary, R.id.btnPostProcessing, R.id.btnTransferSettings, R.id.btnAdvancedSettings ->
-                host.findViewById<View>(link.target).performClick()
-            else -> if (link.page == GuidePage.HOME) openLocal(wizard = false) else {
+            else -> if (link.page == GuidePage.HOME) {
+                when (link.title) {
+                    R.string.cd_dictation_language -> openLocal(wizard = true, pickLanguage = true)
+                    R.string.guide_try -> openLocal(wizard = false, test = true)
+                    else -> openLocal(wizard = false)
+                }
+            } else {
                 go(link.page, test = link.expand == R.id.btnDiagnostics, target = link.target)
                 if (link.expand == R.id.btnRecognitionDetails) sections.setExpanded(link.expand, true)
             }
@@ -837,21 +952,26 @@ internal class SetupGuide(
         val row = LinearLayout(host).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(TextView(host).apply {
             setText(R.string.settings_title)
-            textSize = 22f
+            textSize = 20f
             setTextColor(color(R.color.text_primary))
             setTypeface(typeface, Typeface.BOLD)
             ViewCompat.setAccessibilityHeading(this, true)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.minimumHeight = dp(48)
         row.addView(ImageButton(host).apply {
             setImageResource(R.drawable.ic_action_search)
             val ripple = android.util.TypedValue()
             host.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
             setBackgroundResource(ripple.resourceId)
-            contentDescription = label(R.string.cd_action_search)
+            contentDescription = label(R.string.settings_search_hint)
             ViewCompat.setTooltipText(this, contentDescription)
-            setOnClickListener { host.showSettingsSearch(mode, ::openSetting) }
+            setOnClickListener { host.showSettingsSearch(mode, recipient != null, ::openSetting) }
         }, dp(48), dp(48))
         addView(row, -1, -2)
+    }
+
+    private fun LinearLayout.group() = SettingsGroup(host).also {
+        addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
     }
 
     private fun LinearLayout.caption(text: String): TextView {
@@ -870,26 +990,31 @@ internal class SetupGuide(
         name: String, hint: String? = null, icon: Int = 0,
         primary: Boolean = false, plain: Boolean = false, click: () -> Unit
     ): TextView {
+        val grouped = this is SettingsGroup
         val card = androidx.appcompat.widget.AppCompatButton(host).apply {
             isAllCaps = false
+            useReadableActionLabel()
             gravity = if (icon == 0) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
             if (icon != 0) textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             textSize = 16f
             setTextColor(color(if (primary) R.color.white else R.color.text_primary))
             text = if (hint == null) name else android.text.SpannableString("$name\n$hint").apply {
                 setSpan(android.text.style.RelativeSizeSpan(.86f), name.length + 1, length, 0)
-                setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, name.length, 0)
+                if (grouped) {
+                    setSpan(ForegroundColorSpan(color(R.color.settings_secondary)), name.length + 1, length, 0)
+                } else setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, name.length, 0)
             }
             typeface = Typeface.DEFAULT
             letterSpacing = 0f
             backgroundTintList = null
             val fill = if (primary) R.color.mic_idle else if (plain) R.color.keyboard_bg else R.color.key_bg
             background = RippleDrawable(ContextCompat.getColorStateList(host, R.color.control_key_ripple)!!,
-                shape(fill, 18), null)
+                shape(fill, if (grouped) 0 else 16), null)
             stateListAnimator = null
             minHeight = dp(50)
             val pad = if (plain) dp(4) else dp(16)
-            setPaddingRelative(pad, dp(13), pad, dp(13))
+            val vertical = dp(if (grouped) 11 else 13)
+            setPaddingRelative(pad, vertical, pad, vertical)
             if (icon != 0) {
                 val glyph = ContextCompat.getDrawable(host, icon)?.mutate()?.apply {
                     setTint(color(if (primary) R.color.white else R.color.settings_accent))
@@ -905,7 +1030,8 @@ internal class SetupGuide(
             }
             setOnClickListener { click() }
         }
-        addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        if (this is SettingsGroup) addAction(card, icon != 0)
+        else addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         return card
     }
 }

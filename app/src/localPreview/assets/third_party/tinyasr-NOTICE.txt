@@ -1,12 +1,24 @@
-TinyASR in the local dictation preview
+TinyASR and TinyLID in Voice Keyboard
 
-This preview links the TinyASR speech recognizer. Language packs can be
-downloaded separately. TinyASR and the packs below are available under
+Voice Keyboard links the TinyASR speech recognizer and the TinyLID
+language detector. Recognition packs and detector weights are optional
+downloads.
+TinyASR, TinyLID and the packs below are available under
 the GNU General Public License, version 3 or any later version.
 See tinyasr-LICENSE.txt. The engine is provided without warranty.
 
 Upstream code by dkaraush and contributors
 https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b
+
+The application source includes include/tinylid.h from the revision above.
+The optional TinyLID model comes from TelegramMessenger.
+SHA-256 of models/tinylid.bin.gz
+40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876
+SHA-256 of the decompressed tinylid.bin
+fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc
+Original weights, model configuration and training materials
+https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/tinylid
+https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/train
 
 TelegramMessenger model files
 https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models
@@ -57,6 +69,15 @@ https://huggingface.co/datasets/espnet/yodas3
 On 2026-12-30 Voice Keyboard modified the TinyASR file decoder to retain
 up to one second of audio before speech detection. The application source
 includes the change in tools/local-asr/tinyasr/keep-speech-onset.patch.
+
+On 2026-12-31 Voice Keyboard changed how TinyASR handles short recordings.
+If the first result is empty but the model found evidence of words, the
+decoder can check the recording again with additional silence.
+
+On 2026-12-31 Voice Keyboard added a live C session that returns final
+words from the incremental transcription decoder and temporary words
+from the streaming decoder. It also aligned the Zapformer preview
+window to complete chunks.
 
 The Android adapter uses the TinyASR Rust C API. Its voice activity
 detector reads 16 kHz weights extracted from the same Silero VAD snapshot

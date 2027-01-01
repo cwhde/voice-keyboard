@@ -22,6 +22,7 @@
     <string name="status_idle">Dotknij lub przytrzymaj mikrofon</string>
     <string name="status_recording">Nagrywanie\u2026</string>
     <string name="status_transcribing">Transkrypcja\u2026</string>
+    <string name="status_no_text_recognized">Nie rozpoznano tekstu</string>
     <string name="status_error">Błąd: %s</string>
     <string name="settings_title">Ustawienia Voice Keyboard</string>
     <string name="settings_api_key">Klucz API zamiany mowy na tekst</string>
@@ -122,7 +123,7 @@
     <string name="pp_prompt_shorten_label">Prompt skracania</string>
     <string name="pp_prompt_emoji_label">Prompt emoji</string>
     <string name="pp_prompt_suffix_label">Instrukcja wyjścia</string>
-    <string name="pp_prompt_suffix_hint">Dodawane do każdego promptu</string>
+    <string name="pp_prompt_suffix_hint">Dodawane do promptów tylko w trybie serwera</string>
     <string name="pp_translate">Tłumacz</string>
     <string name="pp_translate_into">Przetłumacz na %1$s</string>
     <string name="pp_translate_title">Tłumaczenie</string>

@@ -4,9 +4,13 @@ import com.tyraen.voicekeyboard.core.config.EndpointProfile
 import com.tyraen.voicekeyboard.core.config.SpeechAuthMode
 import com.tyraen.voicekeyboard.core.config.EndpointProfiles
 import com.tyraen.voicekeyboard.core.config.PostProcessingPreferences
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Language
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Segment
 import com.tyraen.voicekeyboard.feature.transcription.TranscriptionConfig
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -70,6 +74,51 @@ class ParkedRecordingTest {
         )
         val restored = ParkedRecording.fromJson(original.toJson())
         assertEquals(original, restored)
+    }
+
+    @Test fun `a damaged optional language list keeps the exact local recording and pair`() {
+        val en = Language("tinyasr", "en")
+        val ar = Language("tinyasr-ar", "ar")
+        val item = ParkedRecording.fromQueueItem(sampleItem(false), "id", "/files/voice.wav",
+            ParkedRecording.State.NEEDS_ATTENTION, 1)
+        for (pair in listOf(en, ar)) {
+            val saved = item.copy(endpoint = OnDeviceSpeech.ENDPOINT, model = pair.model, language = pair.language)
+            val json = JSONObject(saved.copy(candidates = listOf(en, ar), languageResolved = pair == ar).toJson())
+            json.getJSONArray("candidates").getJSONObject(1).remove("model")
+            assertEquals(saved, ParkedRecording.fromJson(json.toString()))
+        }
+    }
+
+    @Test fun mixedSidecarAcceptsOnlyContiguousRunsOfTheRecordedChoices() {
+        val en = Language("tinyasr", "en")
+        val ar = Language("tinyasr-ar", "ar")
+        val config = TranscriptionConfig("", OnDeviceSpeech.ENDPOINT, ar.model, ar.language, "",
+            candidates = listOf(en, ar), languageResolved = true)
+        val item = sampleItem(false).copy(transcriptionConfig = config)
+        val base = ParkedRecording.fromQueueItem(item, "id", "/files/voice.wav",
+            ParkedRecording.State.NEEDS_ATTENTION, 1)
+        val runs = List(OnDeviceSpeech.MAX_SEGMENTS) { Segment(it + 1, if (it % 2 == 0) ar else en) }
+        val full = base.copy(segments = runs)
+        val restored = checkNotNull(ParkedRecording.fromJson(full.toJson()))
+        assertEquals(full, restored)
+        assertEquals(runs, restored.toQueueItem("", "").transcriptionConfig.segments)
+        assertFalse(JSONObject(base.toJson()).has("segments"))
+        for (invalid in listOf(
+            runs + Segment(65, ar),
+            listOf(Segment(1, en), Segment(2, ar)),
+            listOf(Segment(0, ar), Segment(2, en)),
+            listOf(Segment(2, ar), Segment(2, en)),
+            listOf(Segment(2, ar), Segment(1, en)),
+            listOf(Segment(1, ar), Segment(2, ar)),
+            listOf(Segment(1, ar), Segment(2, Language("tinyasr-en-fa", "en")))
+        )) {
+            assertEquals(base, ParkedRecording.fromJson(base.copy(segments = invalid).toJson()))
+        }
+        val json = JSONObject(full.toJson())
+        json.getJSONArray("segments").getJSONObject(1).put("endSample", "2")
+        assertEquals(base, ParkedRecording.fromJson(json.toString()))
+        json.put("languageResolved", false)
+        assertTrue(ParkedRecording.fromJson(json.toString())!!.segments.isEmpty())
     }
 
     @Test fun `a retry after restart uses the original quiet recording evidence`() = runTest {
@@ -187,6 +236,30 @@ class ParkedRecordingTest {
         val malformed = live.copy(endpoint = "https://[malformed")
         val invalidRecord = record.copy(pp = record.pp!!.copy(endpoint = malformed.endpoint))
         assertEquals("", invalidRecord.postProcessingKeyFrom(malformed))
+    }
+
+    @Test fun `unknown or missing retry state keeps audio for manual review after restart`() = runTest {
+        val dir = temporary.newFolder()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val first = ParkedRecordingStore(dir, dispatcher)
+        for ((index, state) in listOf("UNKNOWN", "", null, JSONObject.NULL, 1).withIndex()) {
+            val audio = temporary.newFile("recording-$index.ogg").apply { writeText("Audio $index") }
+            val item = sampleItem(false).copy(audioFile = audio)
+            val rec = first.park(item, audio, ParkedRecording.State.NEEDS_ATTENTION, 1)!!
+            val json = JSONObject(rec.toJson())
+            if (state == null) json.remove("state") else json.put("state", state)
+            File(dir, "${rec.id}.json").writeText(json.toString())
+        }
+        val restored = ParkedRecordingStore(dir, dispatcher)
+        restored.ensureLoaded()
+        assertEquals(5, restored.count.value)
+        assertTrue(restored.claimWaiting().isEmpty())
+        for (rec in restored.recordings.value) {
+            assertEquals(ParkedRecording.State.NEEDS_ATTENTION, rec.state)
+            assertTrue(File(rec.audioPath).isFile)
+        }
+        restored.promoteNeedsAttentionToWaiting()
+        assertEquals(5, restored.claimWaiting().size)
     }
 
     @Test fun `malformed json returns null instead of throwing`() {

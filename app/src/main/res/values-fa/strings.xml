@@ -22,6 +22,7 @@
     <string name="status_idle">روی میکروفون بزنید یا آن را نگه دارید</string>
     <string name="status_recording">در حال ضبط…</string>
     <string name="status_transcribing">در حال تبدیل گفتار به متن…</string>
+    <string name="status_no_text_recognized">متنی تشخیص داده نشد</string>
     <string name="status_error">خطا: %s</string>
     <string name="settings_title">تنظیمات Voice Keyboard</string>
     <string name="settings_api_key">کلید API تبدیل گفتار به متن</string>
@@ -129,7 +130,7 @@
     <string name="pp_prompt_shorten_label">دستور کوتاه‌سازی</string>
     <string name="pp_prompt_emoji_label">دستور افزودن ایموجی</string>
     <string name="pp_prompt_suffix_label">دستور خروجی</string>
-    <string name="pp_prompt_suffix_hint">به انتهای همهٔ دستورها اضافه می‌شود</string>
+    <string name="pp_prompt_suffix_hint">فقط در حالت سرور به انتهای دستورها اضافه می‌شود</string>
     <string name="pp_rhyme">قافیه</string>
     <string name="pp_translate">ترجمه</string>
     <string name="pp_translate_into">ترجمه به %1$s</string>

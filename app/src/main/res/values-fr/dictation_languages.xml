@@ -5,4 +5,7 @@
     <string name="dictation_auto">La langue est détectée automatiquement.</string>
     <string name="dictation_switch_hint">Ajoutez plusieurs langues pour en changer depuis le clavier. Retirez-les toutes pour activer la détection automatique.</string>
     <string name="dictation_optional">Langues de dictée (facultatif)</string>
+    <string name="tiny_auto">Auto</string>
+    <string name="tiny_detect">Détecter à chaque enregistrement</string>
+    <string name="tiny_languages_hint">La langue principale (%1$s) est incluse et sera utilisée en cas de doute. Choisissez les autres langues.</string>
 </resources>

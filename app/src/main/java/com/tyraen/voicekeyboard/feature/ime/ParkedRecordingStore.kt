@@ -174,13 +174,25 @@ class ParkedRecordingStore internal constructor(
      * model on every app launch. Keep the live claim and badge state unchanged. A successful
      * attempt deletes this sidecar and a handled error replaces it with the usual retry state.
      */
-    internal suspend fun guardLocalAttempt(id: String) = withContext(dispatcher) {
-        val rec = items.find { it.id == id } ?: return@withContext
+    internal suspend fun guardLocalAttempt(
+        id: String, selection: OnDeviceSpeech.Language? = null,
+        segments: List<OnDeviceSpeech.Segment> = emptyList()
+    ) = withContext(dispatcher) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return@withContext
+        val rec = items[index]
         if (rec.workId in cancelledWork || rec.state == ParkedRecording.State.CANCELLED) return@withContext
         check(rec.endpoint == OnDeviceSpeech.ENDPOINT)
-        if (!writeSidecar(rec.copy(state = ParkedRecording.State.NEEDS_ATTENTION, attemptCount = rec.attemptCount + 1))) {
+        val pinned = if (selection == null) rec else {
+            check(!rec.languageResolved && selection in rec.candidates)
+            rec.copy(model = selection.model, language = selection.language, languageResolved = true,
+                segments = segments)
+        }
+        if (!writeSidecar(pinned.copy(state = ParkedRecording.State.NEEDS_ATTENTION, attemptCount = rec.attemptCount + 1))) {
             throw IOException("Could not save local recognition state")
         }
+        // A handled decoder failure updates the in-memory entry. Preserve the same decision there.
+        items[index] = pinned
     }
 
     /** Commit the recipient before uploading. A crash must never send a backup's audio to the primary. */
@@ -300,7 +312,11 @@ class ParkedRecordingStore internal constructor(
     private fun enforceCap() {
         val failed = items.filter { it.isAvailableForRetry && it.attemptCount > 0 }
         val excess = (failed.size - MAX_ITEMS).coerceAtLeast(0)
-        for (rec in failed.filter { it.id !in inFlight }.take(excess)) {
+        // A drain can claim every older recording while the newest one is still processing.
+        // Defer a busy oldest entry until it succeeds or update() releases its claim. Never
+        // substitute a newer recording for it, especially the one that has just failed.
+        for (rec in failed.take(excess)) {
+            if (rec.id in inFlight) continue
             if (!deleteRecording(rec)) continue
             items.remove(rec)
             DiagnosticLog.record(TAG, "Cap exceeded — dropped oldest ${rec.id}")

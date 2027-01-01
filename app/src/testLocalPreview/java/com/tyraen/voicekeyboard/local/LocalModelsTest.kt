@@ -107,24 +107,61 @@ class LocalModelsTest {
         }
     }
 
-    @Test fun onlyLocalRecordingsCanRequestTheExactWhisperModelOnce() {
-        val recording = ParkedRecording(
-            id = "1", audioPath = "1.wav", state = ParkedRecording.State.NEEDS_ATTENTION,
-            attemptCount = 1, addTrailingSpace = false, singleWordStripPunctuation = false,
-            vocabulary = "", endpoint = OnDeviceSpeech.ENDPOINT, model = "small", language = "en",
-            prompt = "", recordingDurationMs = 1000L, pp = null,
-            flags = ParkedRecording.Flags(false, false, false, false, false, false)
-        )
+    private fun parked() = ParkedRecording(
+        id = "1", audioPath = "1.wav", state = ParkedRecording.State.NEEDS_ATTENTION,
+        attemptCount = 1, addTrailingSpace = false, singleWordStripPunctuation = false,
+        vocabulary = "", endpoint = OnDeviceSpeech.ENDPOINT, model = "small", language = "en",
+        prompt = "", recordingDurationMs = 1000L, pp = null,
+        flags = ParkedRecording.Flags(false, false, false, false, false, false)
+    )
+
+    @Test fun onlyLocalRecordingsCanRequestTheExactModelOnce() {
+        val recording = parked()
         val unrelated = listOf(
             recording.copy(model = "base", endpoint = "https://example.com"),
             recording.copy(model = "large-v3-turbo", state = ParkedRecording.State.CANCELLED),
-            recording.copy(model = "tinyasr"), recording.copy(model = "unknown")
+            recording.copy(model = "tinyasr", endpoint = "https://example.com"), recording.copy(model = "unknown")
         )
-        assertTrue(LocalModels.pendingWhisper(unrelated).isEmpty())
-        val pending = unrelated + recording + recording.copy(id = "2", state = ParkedRecording.State.WAITING_NETWORK)
-        val needed = LocalModels.pendingWhisper(pending)
-        assertEquals(listOf("small"), needed.map { it.id })
-        assertEquals(needed.single(), LanguagePlan.choices("en").single { it.id == "small" })
+        assertTrue(LocalModels.pendingModels(unrelated).isEmpty())
+        val pending = unrelated + recording + recording.copy(id = "2", state = ParkedRecording.State.WAITING_NETWORK) +
+            recording.copy(id = "3", model = "tinyasr-ar", language = "ar", languageResolved = true)
+        val needed = LocalModels.pendingModels(pending)
+        assertEquals(listOf("tinyasr-ar", "small"), needed.map { it.id })
+        assertEquals(needed.last(), LanguagePlan.choices("en").single { it.id == "small" })
+        val unresolved = recording.copy(model = "tinyasr", candidates = listOf(
+            OnDeviceSpeech.Language("tinyasr", "en"), OnDeviceSpeech.Language("tinyasr-ar", "ar")
+        ))
+        assertTrue(LocalModels.needsDetector(listOf(unresolved)))
+        assertFalse(LocalModels.needsDetector(pending + listOf(
+            unresolved.copy(languageResolved = true),
+            unresolved.copy(endpoint = "https://example.com"),
+            unresolved.copy(state = ParkedRecording.State.CANCELLED)
+        )))
+    }
+
+    @Test fun allLocalEnginesCanRestoreAQueuedRecordingWithoutChangingTheCurrentRoute() {
+        for (model in LocalModels.all) {
+            val recording = parked().copy(model = model.id, language = LanguagePlan.languages(model).first())
+            assertEquals(listOf(model), LocalModels.pendingModels(listOf(recording)))
+        }
+    }
+
+    @Test fun aRestoredBilingualRecordingNeedsEachPinnedPackButNoDetector() {
+        val en = OnDeviceSpeech.Language("tinyasr-en-fa", "en")
+        val ar = OnDeviceSpeech.Language("tinyasr-ar", "ar")
+        val mixed = parked().copy(
+            model = en.model, candidates = listOf(en, ar), languageResolved = true,
+            segments = listOf(OnDeviceSpeech.Segment(5000, en), OnDeviceSpeech.Segment(10000, ar),
+                OnDeviceSpeech.Segment(16000, en))
+        )
+        val restored = checkNotNull(ParkedRecording.fromJson(mixed.toJson()))
+        assertEquals(setOf(en.model, ar.model), LocalModels.pendingModels(listOf(restored)).map { it.id }.toSet())
+        assertFalse(LocalModels.needsDetector(listOf(restored)))
+        assertEquals(listOf(en.model), LocalModels.pendingModels(listOf(restored.copy(segments = emptyList()))).map { it.id })
+        assertTrue(LocalModels.pendingModels(listOf(
+            restored.copy(endpoint = "https://example.com"),
+            restored.copy(state = ParkedRecording.State.CANCELLED)
+        )).isEmpty())
     }
 
     @Test fun recoverInterruptedImportsAcrossModelsAndPreservePausedAndInstalledFiles() {

@@ -5,8 +5,12 @@ import com.tyraen.voicekeyboard.core.config.EndpointProfiles
 import com.tyraen.voicekeyboard.core.config.PostProcessingPreferences
 import com.tyraen.voicekeyboard.core.config.SpeechAuthMode
 import com.tyraen.voicekeyboard.core.network.PrivateCa
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Language
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Segment
 import com.tyraen.voicekeyboard.feature.transcription.TranscriptionConfig
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -46,7 +50,12 @@ data class ParkedRecording(
     val quietRecording: Boolean = false,
     val privateCa: PrivateCa? = null,
     /** Set only after switching. A retry must still be authorized by this primary profile. */
-    val backupForId: String? = null
+    val backupForId: String? = null,
+    val candidates: List<Language> = emptyList(),
+    val languageResolved: Boolean = false,
+    val segments: List<Segment> = emptyList(),
+    /** Preserve insertion restrictions without the editor identity or permission to edit text. */
+    val terminalCapture: Boolean = false
 ) {
     enum class State {
         /** The live queue owns the first attempt. On startup the previous owner is gone. */
@@ -108,9 +117,23 @@ data class ParkedRecording(
         o.put("endpoint", endpoint)
         o.put("model", model)
         o.put("language", language)
+        if (endpoint == OnDeviceSpeech.ENDPOINT && candidates.isNotEmpty()) {
+            o.put("candidates", JSONArray().apply {
+                for (pair in candidates) put(JSONObject().put("model", pair.model).put("language", pair.language))
+            })
+            o.put("languageResolved", languageResolved)
+            if (languageResolved && segments.isNotEmpty()) {
+                o.put("segments", JSONArray().apply {
+                    for ((end, choice) in segments) {
+                        put(JSONObject().put("endSample", end).put("candidate", candidates.indexOf(choice)))
+                    }
+                })
+            }
+        }
         o.put("prompt", prompt)
         o.put("recordingDurationMs", recordingDurationMs)
         o.put("quietRecording", quietRecording)
+        if (terminalCapture) o.put("terminalCapture", true)
         pp?.let {
             val p = JSONObject()
             p.put("provider", it.provider)
@@ -166,6 +189,9 @@ data class ParkedRecording(
             endpoint = endpoint,
             model = model,
             language = language,
+            candidates = candidates,
+            languageResolved = languageResolved,
+            segments = segments,
             prompt = prompt,
             vocabulary = vocabulary,
             recordingDurationMs = recordingDurationMs,
@@ -203,6 +229,7 @@ data class ParkedRecording(
             ppRhyme = flags.rhyme,
             ppTranslate = flags.translate,
             ppTerminal = flags.terminal,
+            terminalCapture = terminalCapture,
             parkedId = id,
             isReplay = true,
             workId = workId,
@@ -215,6 +242,39 @@ data class ParkedRecording(
     companion object {
         private fun legacyCreatedAt(id: String): Long =
             id.removePrefix("parked_").substringBefore('_').toLongOrNull() ?: 0L
+
+        /** Losing an optional list must not orphan the WAV or replace an already pinned pair. */
+        private fun readCandidates(o: JSONObject): List<Language> {
+            if (o.optString("endpoint") != OnDeviceSpeech.ENDPOINT) return emptyList()
+            val list = o.optJSONArray("candidates") ?: return emptyList()
+            if (list.length() < 2 || o.opt("languageResolved") !is Boolean) return emptyList()
+            val pairs = List(list.length()) { index ->
+                val pair = list.optJSONObject(index) ?: return emptyList()
+                val model = pair.opt("model") as? String ?: return emptyList()
+                val code = pair.opt("language") as? String ?: return emptyList()
+                if (model.isBlank() || code.isBlank()) return emptyList()
+                Language(model, code)
+            }
+            val saved = Language(o.optString("model"), o.optString("language"))
+            return pairs.takeIf {
+                if (o.optBoolean("languageResolved")) saved in it else it.first() == saved
+            }.orEmpty()
+        }
+
+        /** A damaged optional plan must never orphan the WAV or select a different pack. */
+        private fun readSegments(o: JSONObject, candidates: List<Language>): List<Segment> {
+            if (candidates.size != 2 || o.opt("languageResolved") != true) return emptyList()
+            val list = o.optJSONArray("segments") ?: return emptyList()
+            if (list.length() !in 1..OnDeviceSpeech.MAX_SEGMENTS) return emptyList()
+            val segments = List(list.length()) { index ->
+                val part = list.optJSONObject(index) ?: return emptyList()
+                val end = part.opt("endSample") as? Int ?: return emptyList()
+                val candidate = part.opt("candidate") as? Int ?: return emptyList()
+                Segment(end, candidates.getOrNull(candidate) ?: return emptyList())
+            }
+            val first = Language(o.optString("model"), o.optString("language"))
+            return segments.takeIf { OnDeviceSpeech.validSegments(it, candidates, first) }.orEmpty()
+        }
 
         fun fromJson(text: String): ParkedRecording? = try {
             val o = JSONObject(text)
@@ -235,10 +295,13 @@ data class ParkedRecording(
                 )
             }
             val f = o.getJSONObject("flags")
+            val candidates = readCandidates(o)
             ParkedRecording(
                 id = o.getString("id"),
                 audioPath = o.getString("audioPath"),
-                state = runCatching { State.valueOf(o.optString("state")) }.getOrDefault(State.WAITING_NETWORK),
+                // Every released format stores the state. Missing or unknown values cannot
+                // authorize an automatic upload after a crash or a downgrade.
+                state = State.values().firstOrNull { it.name == o.opt("state") } ?: State.NEEDS_ATTENTION,
                 attemptCount = o.optInt("attemptCount", 0),
                 workId = o.optString("workId", o.getString("id")),
                 createdAt = o.optLong("createdAt", legacyCreatedAt(o.getString("id"))),
@@ -255,9 +318,13 @@ data class ParkedRecording(
                 endpoint = o.optString("endpoint"),
                 model = o.optString("model"),
                 language = o.optString("language"),
+                candidates = candidates,
+                languageResolved = candidates.isNotEmpty() && o.opt("languageResolved") == true,
+                segments = readSegments(o, candidates),
                 prompt = o.optString("prompt"),
                 recordingDurationMs = o.optLong("recordingDurationMs", 0L),
                 quietRecording = o.opt("quietRecording") == true,
+                terminalCapture = o.opt("terminalCapture") == true,
                 pp = pp,
                 flags = Flags(
                     fix = f.optBoolean("fix"),
@@ -315,9 +382,14 @@ data class ParkedRecording(
                 endpoint = c.endpoint,
                 model = c.model,
                 language = c.language,
+                candidates = c.candidates,
+                languageResolved = c.languageResolved,
+                segments = c.segments,
                 prompt = c.prompt,
                 recordingDurationMs = c.recordingDurationMs,
                 quietRecording = c.quietRecording,
+                terminalCapture = item.terminalCapture ||
+                    (item.anchor != null && item.anchor.target != DictationTarget.EDITOR),
                 pp = pp,
                 flags = Flags(
                     fix = item.ppFix,

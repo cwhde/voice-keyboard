@@ -8,6 +8,7 @@ import com.tyraen.voicekeyboard.core.config.PreferenceStore
 import com.tyraen.voicekeyboard.core.config.SpeechAuthMode
 import com.tyraen.voicekeyboard.core.logging.DiagnosticLog
 import com.tyraen.voicekeyboard.core.network.ConnectivityMonitor
+import com.tyraen.voicekeyboard.feature.audio.PcmUploadSource
 import com.tyraen.voicekeyboard.feature.postprocessing.PromptParts
 import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingArtifactStripper
 import com.tyraen.voicekeyboard.feature.postprocessing.PostProcessingClient
@@ -62,11 +63,13 @@ class ProcessingQueue internal constructor(
     private val isTranscriptCompleted: suspend (String) -> Boolean = { false },
     private val acknowledgeTranscriptCleanup: suspend (String) -> Unit = {},
     private val canAccessEndpoint: suspend (String) -> Boolean = { isOnline() },
-    private val dictionaryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     private val checkpointEditorDelivery: suspend (PendingTranscript) -> Unit = {},
     private val discardEditorCheckpoint: suspend (String) -> Unit = {},
     private val onDeviceSpeech: OnDeviceSpeech? = null,
-    private val needsConnectionCheck: (String) -> Boolean = { false }
+    private val needsConnectionCheck: (String) -> Boolean = { false },
+    private val editLocalText: suspend (String, PostProcessingPreferences) -> Result<String> =
+        { _, _ -> error("Local text editing is unavailable") }
 ) {
     constructor(
         speechClient: SpeechToTextClient,
@@ -94,7 +97,8 @@ class ProcessingQueue internal constructor(
         pendingTranscriptStore::checkpointEditorDelivery,
         pendingTranscriptStore::discardEditorCheckpoint,
         onDeviceSpeech,
-        needsConnectionCheck
+        needsConnectionCheck,
+        postProcessingClient::processLocal
     )
 
     enum class ProcessingPhase { TRANSCRIBING, POST_PROCESSING }
@@ -111,12 +115,14 @@ class ProcessingQueue internal constructor(
         fun onQueueCountChanged(count: Int)
         fun onProcessingPhaseChanged(phase: ProcessingPhase)
         fun onSpeechRouteChanged(route: SpeechRoute?) {}
+        fun onEmptyLocalDictation(editorSessionToken: Long) {}
         fun onFailedCountChanged(count: Int)
         fun onError(message: String)
         fun onCancellableWorkChanged(available: Boolean) {}
         fun dictationTarget(editorSessionToken: Long): DictationTarget = DictationTarget.EDITOR
         /** Commit exactly this text in the original terminal. No spacing or send action. */
         fun onTerminalTextReady(text: String, editorSessionToken: Long): Boolean = false
+        fun onPositionLost() {}
         fun onCommandSaved(id: String, editorSessionToken: Long) {}
         /** A failed/unfinished chunk must not be sent later as part of a newer composed draft. */
         fun onAutoSendInvalidated() {}
@@ -136,6 +142,7 @@ class ProcessingQueue internal constructor(
         private const val MAX_RETRY_BACKOFF_MS = 5 * 60_000L
         /** Transcripts up to this length may legitimately post-process to nothing ("um, uh"). */
         private const val FILLER_MAX_CHARS = 25
+        private const val LOCAL_EDIT_TIMEOUT_MS = 15_000L
 
         private val BILLING_429_MARKERS = listOf("insufficient_quota", "credit_balance", "spend_limit", "usage_limit")
 
@@ -211,7 +218,13 @@ class ProcessingQueue internal constructor(
         /** Only a fresh capture can change providers. Never add a backup to old recordings. */
         val backupProfile: EndpointProfile? = null,
         /** A switched recording is bound to the backup on any further retries. */
-        val backupForId: String? = null
+        val backupForId: String? = null,
+        /** A single live capture can authorize editing. No retries, sidecar or restored item. */
+        val localEditing: PostProcessingPreferences? = null,
+        /** RAM-only position shared by overlapping captures in the original editor. */
+        val anchor: DictationAnchor? = null,
+        /** A restored terminal recording requires review even without a live anchor. */
+        val terminalCapture: Boolean = false
     )
 
     // The preference for *new* recordings must never reroute captured audio, including retries.
@@ -231,11 +244,13 @@ class ProcessingQueue internal constructor(
     /** A short, non-cancellable insertion/save transaction; a failed save is still retryable. */
     private val committingWork = HashSet<String>()
     /** Keep the original editor through same-process retries, never across process death. */
-    private val editorSessionTokens = HashMap<String, Long>()
+    private val editorOrigins = HashMap<String, DictationOrigin>()
     private data class Reservation(
         val identity: WorkIdentity, val onCancel: () -> Unit, val local: Boolean, val finalized: Boolean = false
     )
     private val reservations = LinkedHashMap<String, Reservation>()
+    // An older result must stay quiet even if the user already cancelled the next recording.
+    private var latestCaptureAt = Long.MIN_VALUE
     // Includes device sleep, so returning to the phone does not revive hours-old references.
     private val recentContext = RecentDictationContext(elapsedRealtime)
 
@@ -263,7 +278,7 @@ class ProcessingQueue internal constructor(
             val liveWork = records.mapTo(HashSet()) { it.workId }
             queue.forEach { liveWork.add(it.workId) }
             activeItem?.let { liveWork.add(it.workId) }
-            editorSessionTokens.keys.retainAll(liveWork)
+            editorOrigins.keys.retainAll(liveWork)
             pushCancellableWork()
         }.launchIn(scope)
     }
@@ -351,6 +366,7 @@ class ProcessingQueue internal constructor(
         activeItem?.autoSendRequest?.cancel()
         queue.forEach { it.autoSendRequest?.cancel() }
         val identity = WorkIdentity(UUID.randomUUID().toString(), nextCreatedAt())
+        latestCaptureAt = identity.createdAt
         reservations[identity.workId] = Reservation(identity, onCancel, local)
         pushCancellableWork()
         return identity
@@ -377,7 +393,10 @@ class ProcessingQueue internal constructor(
             pushCancellableWork()
             return
         }
-        item.editorSessionToken?.let { editorSessionTokens[item.workId] = it }
+        if (!item.isReplay) latestCaptureAt = maxOf(latestCaptureAt, item.createdAt)
+        if (item.editorSessionToken != null || item.anchor != null) {
+            editorOrigins[item.workId] = DictationOrigin(item.editorSessionToken, item.anchor)
+        }
         if (item.parkedId == null) {
             admissions[item.workId] = scope.async {
                 retryStorage("save queued audio") {
@@ -490,7 +509,7 @@ class ProcessingQueue internal constructor(
                 if (item.workId in cancelledWork) {
                     cleanCancelledWork(item.workId)
                     item.audioFile.delete()
-                    editorSessionTokens.remove(item.workId)
+                    editorOrigins.remove(item.workId)
                 }
                 deliveredWork.remove(item.workId)
                 if (activeItem === item) processNext()
@@ -560,7 +579,7 @@ class ProcessingQueue internal constructor(
             invalidatePendingAutoSend("audio_missing")
             DiagnosticLog.record(TAG, "Audio file missing, dropping ${item.audioFile.name}")
             if (item.parkedId != null) store.markDone(item.parkedId)
-            editorSessionTokens.remove(item.workId)
+            editorOrigins.remove(item.workId)
             return
         }
 
@@ -587,7 +606,38 @@ class ProcessingQueue internal constructor(
         }
         retryStorage("prepare local recognition") { store.guardLocalAttempt(checkNotNull(item.parkedId)) }
         checkActive(item)
-        val config = item.transcriptionConfig.copy(apiKey = "", privateCa = null, allowFailover = false)
+        val captured = item.transcriptionConfig.copy(apiKey = "", privateCa = null, allowFailover = false)
+        val resolve = captured.candidates.isNotEmpty() && !captured.languageResolved
+        val config = if (resolve) {
+            // Wait for the preview to release its decoder before examining the complete WAV.
+            val streamed = item.earlyRecognition?.takeUnless { item.isReplay }?.selectedLanguage()
+            checkActive(item)
+            val segments = if (captured.candidates.size == 2) {
+                client.detectSegments(item.audioFile, captured.candidates).toList()
+            } else emptyList()
+            checkActive(item)
+            val choice = segments.firstOrNull()?.choice
+                ?: streamed?.takeIf { it in captured.candidates }
+                ?: client.detectLanguage(item.audioFile, captured.candidates)
+            checkActive(item)
+            check(choice in captured.candidates)
+            captured.copy(model = choice.model, language = choice.language, languageResolved = true, segments = segments)
+        } else captured
+        val choice = OnDeviceSpeech.Language(config.model, config.language)
+        if (config.segments.isNotEmpty()) {
+            // Invalid detection or changed audio needs attention, never a storage retry loop.
+            check(config.languageResolved && OnDeviceSpeech.validSegments(config.segments, config.candidates, choice))
+            val samples = withContext(preparationDispatcher) { PcmUploadSource.read(item.audioFile).sampleCount }
+            check(samples <= OnDeviceSpeech.MAX_SECONDS * PcmUploadSource.SAMPLE_RATE &&
+                config.segments.last().endSample.toLong() == samples)
+            checkActive(item)
+        }
+        if (resolve) {
+            retryStorage("save dictation language") {
+                store.guardLocalAttempt(checkNotNull(item.parkedId), choice, config.segments)
+            }
+            checkActive(item)
+        }
         val early = item.earlyRecognition
         val result = if (early != null && !item.isReplay) {
             early.transcribe(item.audioFile, config)
@@ -596,7 +646,7 @@ class ProcessingQueue internal constructor(
         }
         checkActive(item)
         // The outer handler parks inference failures for manual retry, even for a timeout.
-        finishTranscription(item, result.getOrThrow(), firstAttemptSucceeded = true)
+        finishTranscription(item, result.getOrThrow(), firstAttemptSucceeded = early?.recoveredFromPreview != true)
     }
 
     private suspend fun transcribeOnServer(item: QueueItem, maySwitch: Boolean) {
@@ -690,14 +740,14 @@ class ProcessingQueue internal constructor(
         if (rawText.isBlank()) {
             invalidatePendingAutoSend("empty_transcript")
             DiagnosticLog.record(TAG, "Transcription returned empty text, discarding")
-            complete(item)
+            completeEmpty(item)
             return
         }
 
         DiagnosticLog.record(TAG, "Transcription success: ${rawText.length} characters")
 
         val punctuatedText = if (item.singleWordStripPunctuation) stripSingleWordPunctuation(rawText) else rawText
-        val prepared = withContext(dictionaryDispatcher) {
+        val prepared = withContext(preparationDispatcher) {
             TextDictionary.prepare(punctuatedText, item.vocabulary,
                 item.postProcessingVocabulary, item.replacementRules)
         }
@@ -709,7 +759,14 @@ class ProcessingQueue internal constructor(
         if (hasPostProcessing) {
             setPhase(ProcessingPhase.POST_PROCESSING)
         }
-        val processed = if (local) cleanedText else maybePostProcess(cleanedText, item, prepared.vocabulary) {
+        val processed = if (local) {
+            val grant = item.localEditing?.takeUnless { item.isReplay || cleanedText.isBlank() }
+            if (grant == null) cleanedText else editFinalLocalText(item, cleanedText, grant) ?: run {
+                pipelineSucceeded = false
+                invalidatePendingAutoSend("local_edit_fallback")
+                cleanedText
+            }
+        } else maybePostProcess(cleanedText, item, prepared.vocabulary) {
             pipelineSucceeded = false
             invalidatePendingAutoSend("post_processing_fallback")
         }
@@ -723,7 +780,7 @@ class ProcessingQueue internal constructor(
             invalidatePendingAutoSend("empty_post_processing")
             if (cleanedText.trim().length <= FILLER_MAX_CHARS) {
                 DiagnosticLog.record(TAG, "Post-processing produced empty text, nothing inserted")
-                complete(item)
+                completeEmpty(item)
                 return
             }
             DiagnosticLog.record(TAG, "Post-processing produced empty text for a real sentence, using raw text")
@@ -750,6 +807,43 @@ class ProcessingQueue internal constructor(
         }
     }
 
+    /** The text service receives no vocabulary, history, audio or speech profile. */
+    private suspend fun editFinalLocalText(
+        item: QueueItem, text: String, grant: PostProcessingPreferences
+    ): String? {
+        try {
+            return withTimeoutOrNull(LOCAL_EDIT_TIMEOUT_MS) {
+                if (!loadPostProcessing().permitsLocalRequest(grant)) return@withTimeoutOrNull null
+                checkActive(item)
+                setPhase(ProcessingPhase.POST_PROCESSING)
+                if (!canAccessEndpoint(grant.resolvedEndpoint())) return@withTimeoutOrNull null
+                checkActive(item)
+                if (!loadPostProcessing().permitsLocalRequest(grant)) return@withTimeoutOrNull null
+                checkActive(item)
+                val edited = editLocalText(text, grant).getOrThrow()
+                checkActive(item)
+                if (!loadPostProcessing().permitsLocalRequest(grant)) return@withTimeoutOrNull null
+                PostProcessingArtifactStripper.localEdit(edited)?.takeIf { result ->
+                    result.none { it.isISOControl() && it !in "\r\n\t" } &&
+                        result.any { !it.isWhitespace() && it.category != CharCategory.FORMAT }
+                }
+            }
+        } catch (e: Exception) {
+            // A nested timeout is a provider failure. Explicit cancellation still owns the job.
+            checkActive(item)
+            DiagnosticLog.record(TAG, "Local editing unavailable, keeping transcript")
+            return null
+        }
+    }
+
+    private suspend fun completeEmpty(item: QueueItem) {
+        complete(item)
+        val editor = item.editorSessionToken ?: return
+        if (!item.isLocal || item.isReplay || item.createdAt != latestCaptureAt || queue.isNotEmpty()) return
+        checkActive(item)
+        notifyListener("empty local dictation") { it.onEmptyLocalDictation(editor) }
+    }
+
     private suspend fun complete(item: QueueItem, inserted: Boolean = false) {
         item.autoSendRequest?.cancel()
         retryStorage("clean up delivered dictation") {
@@ -760,7 +854,7 @@ class ProcessingQueue internal constructor(
                 acknowledgeTranscriptCleanup(item.workId)
             }
         }
-        editorSessionTokens.remove(item.workId)
+        editorOrigins.remove(item.workId)
     }
 
     /** Inserting cannot suspend; an unavailable/changed editor instead gets a durable result. */
@@ -768,17 +862,20 @@ class ProcessingQueue internal constructor(
         val l = listener
         val editorToken = item.editorSessionToken
         // A command remains a command even if the user left Terminal mode during processing.
-        val target = when {
-            item.ppTerminal -> DictationTarget.TERMINAL_REVIEW
+        val liveTarget = when {
+            item.ppTerminal || (item.terminalCapture && item.anchor == null) -> DictationTarget.TERMINAL_REVIEW
             editorToken == null -> DictationTarget.EDITOR
             else -> notifyListener("dictation target", l) { it.dictationTarget(editorToken) }
                 ?: DictationTarget.EDITOR
         }
+        // A terminal capture cannot turn into ordinary text or lose review on a field change.
+        val target = if (item.anchor != null && item.anchor.target != liveTarget)
+            DictationTarget.TERMINAL_REVIEW else liveTarget
         val terminal = target != DictationTarget.EDITOR
         val result = PendingTranscript(item.workId, text, item.addTrailingSpace, item.createdAt, terminal)
         val directTerminal = target == DictationTarget.TERMINAL_DIRECT && !item.isReplay &&
             pipelineSucceeded && TerminalInput.canInsert(text)
-        if ((!terminal || directTerminal) && l != null && editorToken != null) {
+        if (item.anchor?.valid != false && (!terminal || directTerminal) && l != null && editorToken != null) {
             // Preserve terminal restrictions if the editor refuses or the process dies mid-commit.
             checkpointEditorDelivery(result)
         }
@@ -795,13 +892,15 @@ class ProcessingQueue internal constructor(
         if (item.autoSendRequest?.isPending == true && !isolated) {
             DiagnosticLog.record(TAG, "Auto-send blocked reason=queue_work")
         }
-        if (item.isReplay || terminal || !isolated) item.autoSendRequest?.cancel()
-        if (directTerminal && editorToken != null && notifyListener("terminal dictation", l) {
+        // The checkpoint suspends. Check again before touching the editor or its composition.
+        val positionLost = item.anchor?.valid == false
+        if (item.isReplay || terminal || !isolated || positionLost) item.autoSendRequest?.cancel()
+        if (!positionLost && directTerminal && editorToken != null && notifyListener("terminal dictation", l) {
                 // The checkpoint suspends. Recheck the session, mode and review preference.
                 it.dictationTarget(editorToken) == DictationTarget.TERMINAL_DIRECT &&
                     it.onTerminalTextReady(text, editorToken)
             } == true) return true
-        if (!terminal && editorToken != null && notifyListener("text delivery", l) {
+        if (!positionLost && !terminal && editorToken != null && notifyListener("text delivery", l) {
                 // Preserve overrides on delegated legacy listeners: Kotlin delegation of the
                 // overload would otherwise bypass their three-argument delivery callback.
                 if (item.autoSendRequest == null) it.onTextReady(text, item.addTrailingSpace, editorToken)
@@ -813,6 +912,7 @@ class ProcessingQueue internal constructor(
         withContext(NonCancellable) {
             savedTranscriptDelivery(result)
         }
+        if (positionLost) notifyListener("position lost", l) { it.onPositionLost() }
         if (terminal && editorToken != null) {
             notifyListener("terminal review", l) { it.onCommandSaved(item.workId, editorToken) }
         }
@@ -853,6 +953,7 @@ class ProcessingQueue internal constructor(
         val ids = device.mapTo(mutableSetOf()) { it.id }
         ids.addAll(credentials.keys)
         val claimed = store.claimWaiting(ids)
+        val missingCredentials = mutableListOf<String>()
         var enqueued = 0
         for (rec in claimed) {
             if (rec.workId in cancelledWork || rec.workId in deliveredWork) continue
@@ -861,18 +962,23 @@ class ProcessingQueue internal constructor(
             } else {
                 val keys = credentials[rec.id]
                 if (keys == null) {
-                    retryStorage("save the retry state") { store.update(rec.id, ParkedRecording.State.NEEDS_ATTENTION) }
+                    missingCredentials += rec.id
                     continue
                 }
                 rec.toQueueItem(keys.speech, keys.postProcessing)
             }
-            queue.add(item.copy(editorSessionToken = editorSessionTokens[rec.workId]))
+            val editor = editorOrigins[rec.workId]
+            queue.add(item.copy(editorSessionToken = editor?.session, anchor = editor?.anchor))
             enqueued++
         }
         if (enqueued > 0) {
             DiagnosticLog.record(TAG, "Re-queued $enqueued parked recording(s)")
             pushQueueCount()
             if (!isProcessing) processNext()
+        }
+        // A failed sidecar write must not hold valid recordings outside the live queue.
+        for (id in missingCredentials) {
+            retryStorage("save the retry state") { store.update(id, ParkedRecording.State.NEEDS_ATTENTION) }
         }
     }
 
@@ -931,13 +1037,18 @@ class ProcessingQueue internal constructor(
      */
     private fun ensureRetryLoop() {
         if (retryJob?.isActive == true) return
-        retryJob = scope.launch {
-            while (isActive && store.waitingCount() > 0) {
-                delay(retryBackoffMs)
-                drainParked()
-                retryBackoffMs = (retryBackoffMs * 2).coerceAtMost(MAX_RETRY_BACKOFF_MS)
-            }
+        val timer = scope.launch(start = CoroutineStart.LAZY) {
+            if (store.waitingCount() == 0) return@launch
+            delay(retryBackoffMs)
+            // Only the wait can be reset. After claimWaiting() a cancellation could leave
+            // recordings marked in flight but neither queued nor available for another retry.
+            retryJob = null
+            retryBackoffMs = (retryBackoffMs * 2).coerceAtMost(MAX_RETRY_BACKOFF_MS)
+            drainParked()
+            ensureRetryLoop()
         }
+        retryJob = timer
+        timer.start()
     }
 
     /**
@@ -1107,7 +1218,7 @@ class ProcessingQueue internal constructor(
     fun cancelLatest(): Boolean {
         val identity = latestWork() ?: return false
         cancelledWork.add(identity.workId) // synchronous fence before callbacks or any suspension
-        editorSessionTokens.remove(identity.workId)
+        editorOrigins.remove(identity.workId)
         val reservation = reservations.remove(identity.workId)
         val removed = queue.filter { it.workId == identity.workId }
         removed.forEach { it.earlyRecognition?.cancel(); queue.remove(it) }
@@ -1138,13 +1249,13 @@ class ProcessingQueue internal constructor(
                 cleanCancelledWork(it.workId)
                 it.audioFile.delete()
             }
-            editorSessionTokens.remove(it.workId)
+            editorOrigins.remove(it.workId)
         }
         activeItem?.takeIf {
             !it.isReplay && it.workId !in committingWork && it.workId !in deliveredWork
         }?.let {
             cancelledWork.add(it.workId)
-            editorSessionTokens.remove(it.workId)
+            editorOrigins.remove(it.workId)
             processingJob?.cancel()
         }
         pushQueueCount()

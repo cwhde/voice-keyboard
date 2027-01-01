@@ -103,14 +103,39 @@ object LocalModels {
     private fun directory(context: Context) = File(context.noBackupFilesDir, "whisper")
 
     private fun store(context: Context, model: Model): ModelStore {
-        require(model in all)
+        require(model === TinyCatalog.detector || model in all)
         return ModelStore(directory(context), model)
     }
 
     // Restoring weights for a queued recording should leave the active dictation route alone.
-    internal fun pendingWhisper(recordings: List<ParkedRecording>): List<Model> = all.filter { model ->
-        model.engine == Engine.WHISPER && recordings.any {
-            it.endpoint == OnDeviceSpeech.ENDPOINT && it.model == model.id && it.state != ParkedRecording.State.CANCELLED
+    internal fun pendingModels(recordings: List<ParkedRecording>): List<Model> {
+        val needed = mutableSetOf<String>()
+        for (recording in recordings) {
+            if (recording.endpoint != OnDeviceSpeech.ENDPOINT || recording.state == ParkedRecording.State.CANCELLED) continue
+            needed += recording.model
+            // A bilingual WAV requires every pinned phrase pack, even if the first is still
+            // installed. Unselected candidates are not dependencies of a resolved recording.
+            for (segment in recording.segments) needed += segment.choice.model
+        }
+        return all.filter { it.id in needed }
+    }
+
+    internal fun needsDetector(recordings: List<ParkedRecording>) = recordings.any {
+        it.endpoint == OnDeviceSpeech.ENDPOINT && it.state != ParkedRecording.State.CANCELLED &&
+            !it.languageResolved && TinyLanguages.valid(it.candidates)
+    }
+
+    /** A bad archive can still have the expected file size. Recheck under the writer
+     * lock so a concurrent, successful reinstall can never be discarded. */
+    internal suspend fun discardBrokenDetector(context: Context) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val detector = store(context, TinyCatalog.detector)
+            if (!detector.ready.exists()) return@withLock
+            try {
+                detector.verify(detector.ready, currentCoroutineContext())
+            } catch (_: InvalidModel) {
+                if (!detector.ready.delete() && detector.ready.exists()) throw IOException("Cannot remove detector")
+            }
         }
     }
 
@@ -128,6 +153,7 @@ object LocalModels {
 
     @Synchronized
     fun select(context: Context, model: Model?): Boolean {
+        if (model === TinyCatalog.detector) return false
         if (model != null && !installed(context, model)) return false
         preferences(context).edit().putString("selected", model?.id).apply()
         return true
@@ -176,6 +202,7 @@ object LocalModels {
         lock.withLock {
             synchronized(this@LocalModels) {
                 store(context, model).delete()
+                if (model === TinyCatalog.detector) return@synchronized
                 SpeechBenchmark.save(context, model, null)
                 if (selected(context) == model) select(context, null)
             }

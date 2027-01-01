@@ -1,0 +1,16 @@
+<resources>
+    <string name="settings_search_hint">設定を検索</string>
+    <string name="search_auto_stop_terms">自動停止 無音 沈黙 話し終わったら停止</string>
+    <string name="search_pause_terms">無音時間 待ち時間 停止までの時間 タイムアウト</string>
+    <string name="search_editing_terms">テキスト編集 文章の編集 修正 訂正 校正</string>
+    <string name="search_dictionary_terms">個人辞書 ユーザー辞書 単語登録 カスタム語彙</string>
+    <string name="search_record_start_terms">録音の自動開始 キーボードを開いたときに録音</string>
+    <string name="search_auto_send_terms">自動送信 無音後にメッセージを送信</string>
+    <string name="search_server_terms">サーバーアドレス サーバーのURL APIエンドポイント</string>
+    <string name="search_terminal_terms">ターミナル 端末 コマンドライン シェル 確認</string>
+    <string name="search_detection_terms">言語の自動検出 言語を自動判別 自動認識</string>
+    <string name="search_formatting_terms">書式設定の指示 フォーマット</string>
+    <string name="search_space_terms">音声入力後にスペースを追加 空白</string>
+    <string name="search_punctuation_terms">単語の後に句点を付けない 句読点</string>
+    <string name="search_saved_buttons_terms">保存したテキストのボタン 保存済みテキストのボタン</string>
+</resources>

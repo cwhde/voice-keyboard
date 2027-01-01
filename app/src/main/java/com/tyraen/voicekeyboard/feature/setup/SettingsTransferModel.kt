@@ -9,6 +9,7 @@ import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.app.ServiceLocator
 import com.tyraen.voicekeyboard.core.config.SettingsTransfer
 import com.tyraen.voicekeyboard.core.config.SettingsTransferCodec
+import com.tyraen.voicekeyboard.core.config.SettingsWrites
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -73,6 +74,7 @@ internal class SettingsTransferModel(application: Application) : AndroidViewMode
         val selected = selection
         val withKeys = selected.connections && includeApiKeys
         includeApiKeys = false
+        SettingsWrites.shared.awaitPending()
         pendingExport = withContext(Dispatchers.IO) {
             val source = store.snapshotForTransfer(includeApiKeys = withKeys)
             SettingsTransferCodec.encode(selected.select(source.settings), source.secrets)
@@ -127,9 +129,17 @@ internal class SettingsTransferModel(application: Application) : AndroidViewMode
     }
 
     fun applyImport(confirmed: SettingsTransfer) = runTask(R.string.transfer_save_error) {
-        withContext(Dispatchers.IO) { store.importSettings(confirmed) }
-        // A new text provider must never receive context collected for the old one.
-        if (confirmed.connections != null) ServiceLocator.transcriptionQueue.clearPostProcessingContext()
+        SettingsWrites.shared.awaitPending()
+        // The store can commit even if this window disappears during the write.
+        // Invalidate the old provider's history before the switch and drop any
+        // text collected while the import was pending, including on cancellation.
+        val queue = if (confirmed.connections != null) ServiceLocator.transcriptionQueue else null
+        queue?.clearPostProcessingContext()
+        try {
+            withContext(Dispatchers.IO) { store.importSettings(confirmed) }
+        } finally {
+            queue?.clearPostProcessingContext()
+        }
         imported = true
     }
 

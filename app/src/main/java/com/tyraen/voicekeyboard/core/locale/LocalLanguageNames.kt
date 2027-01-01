@@ -72,9 +72,15 @@ internal object LocalLanguageNames {
         else -> TranscriptionLocale.shortLabel(code)
     }
 
+    fun summary(codes: List<String>): String =
+        codes.take(3).joinToString(" / ", transform = ::key) + if (codes.size > 3) " +${codes.size - 3}" else ""
+
     private val accents = Regex("\\p{Mn}+")
     private fun fold(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(accents, "").replace('_', '-')
+
+    /** Detection rows aren't language tags, but still need their code and English search names. */
+    fun detectionSearchText(name: String, aliases: String) = fold("$name $aliases auto detect automatically")
 
     /** Compute this once per row when opening the picker, never on a microphone or recording path. */
     fun searchText(code: String, name: String): String {

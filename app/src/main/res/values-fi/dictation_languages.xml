@@ -5,4 +5,7 @@
     <string name="dictation_auto">Kieli tunnistetaan automaattisesti.</string>
     <string name="dictation_switch_hint">Lisää useita kieliä, jotta voit vaihtaa niitä näppäimistöllä. Poista kaikki kielet, jos haluat käyttää automaattista tunnistusta.</string>
     <string name="dictation_optional">Sanelukielet (valinnainen)</string>
+    <string name="tiny_auto">Autom.</string>
+    <string name="tiny_detect">Tunnista jokaisesta äänitteestä</string>
+    <string name="tiny_languages_hint">Pääkieli (%1$s) on jo mukana. Sitä käytetään, jos tunnistus on epävarma. Valitse muut kielet.</string>
 </resources>

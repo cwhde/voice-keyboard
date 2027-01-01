@@ -1,11 +1,41 @@
 package com.tyraen.voicekeyboard.feature.ime
 
+import com.tyraen.voicekeyboard.feature.ime.glide.GlideLayouts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
 class CorrectionKeyboardGeometryTest {
+    @Test fun shortLandscapeFitsAllHindiGlideRowsWhenThereIsRoomForTheMinimumKeyHeight() {
+        val rows = GlideLayouts.resolve("hi")!!.rows.size
+        assertEquals(5, rows)
+        val fixed = 10 + 42 + (rows + 1) * 4
+        for (viewport in listOf(320, 344, 360, 387, 420, 480)) {
+            val available = CorrectionKeyboardGeometry.availableHeight(viewport, true, 64)
+            val height = CorrectionKeyboardGeometry.fitAlphabetKeys(available, fixed, 42, 34, rows)
+            assertTrue(height in 34..42)
+            val total = fixed + (rows + 1) * height
+            assertEquals(viewport >= 344, total <= available)
+            assertTrue(minOf(total, available) <= viewport - 64)
+        }
+    }
+
+    @Test fun shortLandscapeFitsThreeLetterRowsWithRecipientAndFixedMic() {
+        // 2 px/dp. Exclude the status bar, the host editor and the route label.
+        for (screen in listOf(640, 720)) {
+            for (route in listOf(0, 47)) {
+                val available = screen - 48 - 128 - route
+                val fixed = 20 + 84 + 4 * 8
+                val height = CorrectionKeyboardGeometry.fitAlphabetKeys(available, fixed, 84, 68)
+                assertTrue(height in 68..84)
+                assertTrue(fixed + 4 * height <= available)
+                if (screen == 720) assertEquals(84, height)
+            }
+        }
+        assertEquals(68, CorrectionKeyboardGeometry.fitAlphabetKeys(120, 136, 84, 68))
+    }
+
     @Test fun `letter gutters go to the closest key without changing the slide geometry`() {
         for (columns in listOf(10, 11)) for (gap in listOf(0, 3, 4, 9)) {
             val row = CorrectionKeyboardGeometry.row(360, columns, List(columns) { 1f }, 2, gap)

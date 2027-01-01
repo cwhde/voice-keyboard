@@ -13,10 +13,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 class SettingsTransferStoreTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -73,6 +75,88 @@ class SettingsTransferStoreTest {
         silenceAutoStopPauseMs = 900, autoSendAfterSilenceEnabled = false, savedActionsPosition = SavedActionsPosition.LEFT,
         compactTerminal = false, quickCorrectionEnabled = true, textActionsEnabled = true, quickCorrectionLayout = "de"
     )
+
+    @Test fun savingAServerDraftKeepsTheLatestKeyboardOptionsAndLanguage() {
+        val data = mutablePreferencesOf()
+        PreferenceStore.writeTransfer(data, SettingsTransfer(keyboard = keyboard, connections = connections()))
+        val profiles = EndpointProfiles.decode(data[registry]!!)
+        val current = profiles.active
+        val draft = UserPreferences(
+            endpointProfileId = current.id, authMode = current.authMode, apiKey = "", endpoint = current.endpoint,
+            model = "new-model", prompt = "new prompt", languages = "en, ru", activeLanguage = "en",
+            autoRecord = false, addTrailingSpace = true, autoSendAfterSilenceEnabled = true
+        )
+        val language = stringPreferencesKey("active_language")
+        val editedKeys = setOf(registry, stringPreferencesKey("prompt"))
+        val before = data.asMap().filterKeys { it !in editedKeys }
+        assertEquals("ru", PreferenceStore.writeConnection(data, profiles, draft))
+        assertEquals(before, data.asMap().filterKeys { it !in editedKeys })
+        assertEquals("new-model", EndpointProfiles.decode(data[registry]!!).active.model)
+        assertEquals("new prompt", data[stringPreferencesKey("prompt")])
+
+        // When the keyboard's choice is removed, follow the first remaining language or Auto.
+        for ((codes, expected) in listOf("fr, en" to "fr", "" to "")) {
+            PreferenceStore.writeConnection(data, profiles, draft.copy(languages = codes))
+            assertEquals(expected, data[language])
+        }
+    }
+
+    @Test fun localEditingRequiresExplicitConfirmationEvenAfterImportOfIdenticalKeys() {
+        val data = mutablePreferencesOf()
+        val request = PostProcessingPreferences(enabled = false, apiKey = "test-key", promptFix = "Edit this")
+        PreferenceStore.writePostProcessing(data, request.copy(localConsent = "forged"))
+        assertEquals("", PreferenceStore.postProcessing(data).localConsent)
+        assertFalse(PreferenceStore.confirmLocalEditing(data, request, request.copy(apiKey = "")))
+        assertTrue(PreferenceStore.confirmLocalEditing(data, request, request))
+        val granted = PreferenceStore.postProcessing(data)
+        assertTrue(granted.permitsLocalRequest(granted))
+        assertFalse(granted.enabled)
+        val exported = TransferPostProcessing.from(granted, includeApiKeys = true)
+        assertEquals("", exported.toPreferences().localConsent)
+        PreferenceStore.writeTransfer(data, SettingsTransfer(dictionary = dictionary, keyboard = keyboard))
+        assertTrue(PreferenceStore.postProcessing(data).permitsLocalRequest(granted))
+        val base = connections()
+        PreferenceStore.writeTransfer(data, SettingsTransfer(connections = base.copy(
+            profiles = base.profiles.map { TransferProfile.from(it.newProfile(), includeApiKeys = true) },
+            postProcessing = exported
+        )))
+        assertFalse(PreferenceStore.postProcessing(data).permitsLocalRequest(granted))
+        assertFalse(PreferenceStore.confirmLocalEditing(data, granted, granted))
+        assertTrue(PreferenceStore.confirmLocalEditing(data, request, request))
+        assertFalse(PreferenceStore.postProcessing(data).permitsLocalRequest(granted))
+    }
+
+    @Test fun localEditingKeepsTheTranslationOverrideOnlyForTheOriginalService() {
+        val data = mutablePreferencesOf()
+        val a = PostProcessingPreferences(apiKey = "test-key", endpoint = "https://a.test/v1/messages",
+            translateModel = "private-model")
+        PreferenceStore.writePostProcessing(data, a)
+        assertTrue(PreferenceStore.confirmLocalEditing(data, a, a.copy(promptFix = "Edit")))
+        val same = PreferenceStore.postProcessing(data)
+        assertEquals("private-model", same.resolvedTranslateModel())
+        val b = same.copy(endpoint = "https://b.test/v1/messages", model = "second")
+        assertTrue(PreferenceStore.confirmLocalEditing(data, same, b))
+        val switched = PreferenceStore.postProcessing(data)
+        assertEquals("", switched.translateModel)
+        assertEquals("second", switched.resolvedTranslateModel())
+    }
+
+    @Test fun changingAndRestoringSharedFieldsCannotReactivateAnOldCapture() {
+        val p = PostProcessingPreferences(apiKey = "test-key", endpoint = "https://text.test/v1/messages")
+        for (changed in listOf(p.copy(model = "other"), p.copy(endpoint = p.endpoint + "/path"),
+            p.copy(provider = "openai"), p.copy(apiKey = "another"), p.copy(promptFix = "other"),
+            p.copy(temperature = .8f))) {
+            val data = mutablePreferencesOf()
+            assertTrue(PreferenceStore.confirmLocalEditing(data, PostProcessingPreferences(), p))
+            val granted = PreferenceStore.postProcessing(data)
+            assertFalse(changed.copy(localConsent = granted.localConsent).permitsLocalRequest(granted))
+            PreferenceStore.writePostProcessing(data, granted.copy(enabled = true, contextEnabled = true))
+            assertTrue(PreferenceStore.postProcessing(data).permitsLocalRequest(granted))
+            PreferenceStore.writePostProcessing(data, changed)
+            PreferenceStore.writePostProcessing(data, granted)
+            assertEquals("", PreferenceStore.postProcessing(data).localConsent)
+        }
+    }
 
     @Test fun `automatic placement clears a previous physical override and partial transfers leave it alone`() {
         val key = booleanPreferencesKey("saved_actions_left")
@@ -192,6 +276,23 @@ class SettingsTransferStoreTest {
             assertEquals(true, data[booleanPreferencesKey("pp_translate_active")])
             assertEquals("keep", data[hints])
             assertEquals(true, data[update])
+        }
+    }
+
+    @Test fun `damaged stored profiles block replacement before any import side effects`() {
+        val transfer = SettingsTransfer(dictionary = dictionary, keyboard = keyboard, connections = connections())
+        val legacy = mutablePreferencesOf(speechKey to "old-key")
+        assertNull(PreferenceStore.storedEndpointProfiles(legacy))
+        for (data in listOf(
+            mutablePreferencesOf(registry to "{", speechKey to "old-key", hints to "old words"),
+            mutablePreferencesOf(booleanPreferencesKey(registry.name) to false)
+        )) {
+            val before = data.asMap().toMap()
+            assertThrows(IOException::class.java) { PreferenceStore.storedEndpointProfiles(data) }
+            assertThrows(IOException::class.java) {
+                PreferenceStore.writeTransfer(data, transfer) { error("Unexpected pending check") }
+            }
+            assertEquals(before, data.asMap())
         }
     }
 

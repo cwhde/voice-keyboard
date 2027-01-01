@@ -31,6 +31,8 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.lifecycle.Lifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.tyraen.voicekeyboard.core.config.isKeyboardEnabled
+import com.tyraen.voicekeyboard.core.config.isKeyboardSelected
 import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.R
 import com.tyraen.voicekeyboard.app.ServiceLocator
@@ -42,12 +44,17 @@ import com.tyraen.voicekeyboard.feature.audio.MicrophoneGate
 import com.tyraen.voicekeyboard.feature.audio.PcmUploadSource
 import com.tyraen.voicekeyboard.feature.setup.EXTRA_QUICK_START
 import com.tyraen.voicekeyboard.feature.setup.MicPermission
+import com.tyraen.voicekeyboard.feature.postprocessing.localEditingLabel
+import kotlinx.coroutines.flow.catch
 import com.tyraen.voicekeyboard.feature.setup.MicrophonePermissionActivity
 import com.tyraen.voicekeyboard.feature.setup.RESULT_OTHER_OPTIONS
 import com.tyraen.voicekeyboard.feature.setup.RESULT_QUICK_DONE
 import com.tyraen.voicekeyboard.feature.setup.RESULT_SETUP_LATER
 import com.tyraen.voicekeyboard.feature.setup.SettingsHeader
 import com.tyraen.voicekeyboard.feature.setup.SettingsMode
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Companion.TINY_AUTO
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Language
+import com.tyraen.voicekeyboard.feature.transcription.OnDeviceSpeech.Shortcut
 import com.tyraen.voicekeyboard.local.LocalModels.Model
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -66,11 +73,13 @@ class LocalSetupActivity : AppCompatActivity() {
     private lateinit var wizard: LinearLayout
     private lateinit var actions: LinearLayout
     private var guide: LocalGuide? = null
+    private var pickingLanguage = false
     private val simple by lazy { !SettingsMode.advanced(this) }
     private var quick: QuickStart? = null
     private val testOnly get() = quick != null || intent.getBooleanExtra("simple_test", false)
     private var expanded = false
-    private var pendingWhisper = emptyList<Model>()
+    private var pendingModels = emptyList<Model>()
+    private var pendingDetection = false
     private var committing = false
     private var micDisclosed = false
     private lateinit var catalogue: LinearLayout
@@ -114,6 +123,7 @@ class LocalSetupActivity : AppCompatActivity() {
     private var pendingImport: String? = null
     private var importRevision = -1L
     private var restoringImport = false
+    internal var onDetectorImport: ((Uri) -> Unit)? = null
     private val statsObserver = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         // The keyboard can change the destination without pausing this activity.
         if (key == "localEnabled") {
@@ -130,11 +140,15 @@ class LocalSetupActivity : AppCompatActivity() {
         }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val detector = pendingImport == TinyCatalog.detector.id
         val model = LocalModels.all.find { it.id == pendingImport }
         pendingImport = null
         val uri = result.data?.data
-        if (result.resultCode == RESULT_OK && uri != null && model != null)
-            transfer(model, uri, importRevision, restoringImport)
+        if (result.resultCode == RESULT_OK && uri != null) {
+            if (detector && restoringImport) transfer(TinyCatalog.detector, uri, importRevision, restoring = true)
+            else if (detector) onDetectorImport?.invoke(uri)
+            else if (model != null) transfer(model, uri, importRevision, restoringImport)
+        }
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -157,15 +171,18 @@ class LocalSetupActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("wizard", false) && !trying) {
             guide = LocalGuide.initial(lookingAt, preferredFor(lookingAt), savedInstanceState?.getString("candidate"),
                 savedInstanceState?.getBoolean("access") == true)
+            pickingLanguage = savedInstanceState?.getBoolean("pickingLanguage")
+                ?: intent.getBooleanExtra("pick_language", false)
         }
-        val screen = column().apply { setPadding(dp(24), dp(12), dp(24), dp(16)) }
+        val side = resources.getDimensionPixelSize(R.dimen.settings_side)
+        val screen = column().apply { setPadding(side, dp(12), side, dp(16)) }
         scroll = ScrollView(this).apply {
             id = R.id.setupScroll
             isFillViewport = quick != null
             if (quick != null) screen.gravity = Gravity.CENTER_VERTICAL
             addView(screen)
         }
-        actions = column().apply { setPadding(dp(24), 0, dp(24), dp(12)) }
+        actions = column().apply { setPadding(side, 0, side, dp(12)) }
         header = SettingsHeader(this)
         val root = column()
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
@@ -187,7 +204,7 @@ class LocalSetupActivity : AppCompatActivity() {
         trialHint = setup.label(getString(if (quick != null) R.string.quick_try else R.string.local_try))
         stats = setup.label("", 14, bold = true).apply { visibility = View.GONE }
         editor = EditText(this).apply {
-            if (quick != null) privateImeOptions = SettingsMode.QUICK_EDITOR
+            privateImeOptions = SettingsMode.QUICK_EDITOR
             hint = getString(R.string.local_editor)
             minLines = 3
             maxLines = 8
@@ -240,19 +257,41 @@ class LocalSetupActivity : AppCompatActivity() {
         back.isEnabled = restore || guide != null
         app.options.registerOnSharedPreferenceChangeListener(statsObserver)
         scope.launch { app.liveProgress.collect { showStats() } }
+        scope.launch {
+            ServiceLocator.preferenceStore.postProcessingSettings
+                .catch { if (it !is java.io.IOException) throw it }
+                .collect {
+                    textSettingsReady = true
+                    textRoute = it.localEditingLabel(this@LocalSetupActivity)
+                    wizardRoute?.text = accessHint()
+                    refreshSetup()
+                }
+        }
         scope.launch { LocalModels.cleanInterruptedImports(app) }
         if (guide == null && !testOnly) scope.launch {
             ServiceLocator.parkedRecordingStore.recordings.collect { recordings ->
-                val needed = LocalModels.pendingWhisper(recordings)
-                if (needed != pendingWhisper) {
-                    pendingWhisper = needed
+                val needed = LocalModels.pendingModels(recordings)
+                val needsDetection = LocalModels.needsDetector(recordings)
+                if (needed != pendingModels || needsDetection != pendingDetection) {
+                    pendingModels = needed
+                    pendingDetection = needsDetection
                     if (library.visibility == View.VISIBLE && operation == null) render()
                 }
             }
         }
         render()
-        if (guide != null && savedInstanceState == null && intent.getBooleanExtra("pick_language", false)) {
-            pickDictationLanguage()
+        val pickerState = savedStateRegistry.consumeRestoredStateForKey(DETECTION_PICKER)
+        val route = pickerState?.takeIf { app.localEnabled && it.getLong("revision") == app.choiceRevision }
+            ?.let { app.selectedRoute() }
+        if (route != null) {
+            val first = Language(route.model, route.language)
+            configureDetection(first, TinyLanguages.alternatives(installedModels(), first), pickerState)
+        } else if (pickingLanguage) pickDictationLanguage()
+        if (testOnly && quick == null && savedInstanceState == null) {
+            editor.post {
+                if (!isFinishing && editor.isShown && app.localEnabled && MicPermission.isGranted(this) &&
+                    isKeyboardSelected() && editor.requestFocus()) ime.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+            }
         }
     }
 
@@ -269,19 +308,29 @@ class LocalSetupActivity : AppCompatActivity() {
     /** A language change on an already configured phone needs no new setup or repeated consent. */
     private fun pickDictationLanguage() {
         val active = LocalModels.selected(this)?.takeIf { app.localEnabled && LocalModels.installed(this, it) }
-            ?: return
+            ?: return finish()
         val current = LanguagePlan.activeCode(active, app.preferredLanguage(), app.language(active))
         val automatic = active.takeIf { it.engine == Engine.WHISPER } ?: app.remembered("auto")
         val codes = if (automatic != null) listOf("auto") + LanguagePlan.codes else LanguagePlan.codes
         val revision = app.choiceRevision
-        languageDialog(codes, current, onCancel = { finish() }) { code ->
-            if (!app.localEnabled || revision != app.choiceRevision || current == code) {
+        val route = app.selectedRoute() ?: return finish()
+        val alternatives = if (active.engine == Engine.TINY)
+            TinyLanguages.alternatives(installedModels(), Language(active.id, current)) else emptyList()
+        val auto = route.candidates.isNotEmpty()
+        val options = if (alternatives.isEmpty()) codes else listOf(TINY_AUTO) + codes
+        languageDialog(options, if (auto) TINY_AUTO else current, onCancel = { finish() }) { code ->
+            if (!app.localEnabled || revision != app.choiceRevision || (current == code && !auto)) {
                 finish()
                 return@languageDialog
             }
-            val candidate = if (code == "auto") automatic else preferredFor(code)
+            if (code == TINY_AUTO) {
+                configureDetection(Language(active.id, current), alternatives)
+                return@languageDialog
+            }
+            val chosen = route.candidates.firstOrNull { it.language == code }?.let(TinyLanguages::model)
+            val candidate = if (code == "auto") automatic else app.remembered(code) ?: chosen ?: preferredFor(code)
             if (candidate != null && LocalModels.installed(this, candidate) &&
-                (code == "auto" || (micDisclosed && MicPermission.isGranted(this) && keyboardEnabled()))) {
+                (code == "auto" || (micDisclosed && MicPermission.isGranted(this) && isKeyboardEnabled()))) {
                 if (app.activate(candidate, code)) setResult(RESULT_OK) else toast(R.string.local_missing)
                 finish()
             } else if (code != "auto") {
@@ -293,12 +342,30 @@ class LocalSetupActivity : AppCompatActivity() {
         }
     }
 
+    private fun configureDetection(first: Language, alternatives: List<Language>, restored: Bundle? = null) {
+        val revision = app.choiceRevision
+        fun close() = if (pickingLanguage) finish() else showHome()
+        showDetectionPicker(first, alternatives, app.savedCandidates(), revision, restored, ::close) { pairs ->
+            if (app.localEnabled && revision == app.choiceRevision) {
+                if (pairs.isEmpty()) app.clearDetection()
+                else if (!app.useDetection(pairs)) {
+                    toast(R.string.local_missing)
+                    close()
+                    return@showDetectionPicker
+                }
+                setResult(RESULT_OK)
+            }
+            close()
+        }
+    }
+
     private fun goTo(next: LocalGuide?) {
         if (operation != null || committing) return
         if (next == null) {
             finish()
             return
         }
+        pickingLanguage = false
         guide = next
         render()
         scroll.scrollTo(0, 0)
@@ -316,6 +383,11 @@ class LocalSetupActivity : AppCompatActivity() {
     private fun wizardScreen(state: LocalGuide, busy: Model?, importing: Boolean) {
         wizard.removeAllViews()
         actions.removeAllViews()
+        // A ready keyboard opens the language picker directly. Show setup steps only if needed.
+        if (pickingLanguage) {
+            header.setTitle(R.string.cd_dictation_language)
+            return
+        }
         val model = state.candidate
         if (quick != null) {
             header.visibility = if (busy != null || state.access) View.VISIBLE else View.GONE
@@ -376,7 +448,7 @@ class LocalSetupActivity : AppCompatActivity() {
 
     private fun QuickStart.step(state: LocalGuide) = next(
         selectionRevision(), state.access, LocalModels.installed(this@LocalSetupActivity, state.candidate),
-        micDisclosed, MicPermission.isGranted(this@LocalSetupActivity), keyboardEnabled(), keyboardSelected()
+        micDisclosed, MicPermission.isGranted(this@LocalSetupActivity), isKeyboardEnabled(), isKeyboardSelected()
     )
 
     private fun showQuickStart(state: LocalGuide, flow: QuickStart) {
@@ -643,11 +715,6 @@ class LocalSetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun keyboardEnabled() = ime.enabledInputMethodList.any { it.packageName == packageName }
-
-    private fun keyboardSelected() = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        ?.substringBefore('/') == packageName
-
     private fun requestMic() {
         // An Android grant from a previous installation does not imply acceptance of the disclosure.
         startActivity(Intent(this, MicrophonePermissionActivity::class.java))
@@ -682,7 +749,7 @@ class LocalSetupActivity : AppCompatActivity() {
     private fun showAccess(state: LocalGuide) {
         val model = state.candidate
         val granted = MicPermission.isGranted(this)
-        val enabled = keyboardEnabled()
+        val enabled = isKeyboardEnabled()
         val installed = LocalModels.installed(this, model)
         val ready = state.canFinish(installed, granted, enabled, micDisclosed)
         header.setTitle(if (ready && app.localEnabled) R.string.simple_ready else R.string.wizard_access)
@@ -693,12 +760,12 @@ class LocalSetupActivity : AppCompatActivity() {
         if (!simple) SpeechBenchmark.saved(this, model)?.let {
             card.label(getString(R.string.wizard_speed, it.speed), 14)
         }
-        wizard.label(getString(R.string.wizard_local), 14)
+        wizardRoute = wizard.label(accessHint(), 14)
         if (granted && micDisclosed) wizard.label("✓  " + getString(R.string.local_mic_ok), 16, true)
         else wizard.button(micAction(), action = ::requestMic)
         if (enabled) {
             wizard.label("✓  " + getString(R.string.local_enabled), 16, true)
-            if (keyboardSelected()) wizard.label("✓  " + getString(R.string.wizard_keyboard_selected))
+            if (isKeyboardSelected()) wizard.label("✓  " + getString(R.string.wizard_keyboard_selected))
             else wizard.button(getString(R.string.wizard_select), secondary = true, action = ::selectKeyboard)
         } else {
             wizard.label(getString(R.string.wizard_keyboard_hint), 14)
@@ -716,7 +783,7 @@ class LocalSetupActivity : AppCompatActivity() {
     private fun finishGuide(state: LocalGuide) {
         if (committing || operation != null || state != guide) return
         if (!state.canFinish(LocalModels.installed(this, state.candidate),
-                MicPermission.isGranted(this), keyboardEnabled(), micDisclosed)) {
+                MicPermission.isGranted(this), isKeyboardEnabled(), micDisclosed)) {
             render()
             return
         }
@@ -725,7 +792,7 @@ class LocalSetupActivity : AppCompatActivity() {
             try {
                 micDisclosed = ServiceLocator.preferenceStore.isMicDisclosureAccepted()
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || isFinishing) return@launch
-                if (!micDisclosed || !MicPermission.isGranted(this@LocalSetupActivity) || !keyboardEnabled()) return@launch
+                if (!micDisclosed || !MicPermission.isGranted(this@LocalSetupActivity) || !isKeyboardEnabled()) return@launch
                 // Never overwrite an intervening route/language change or open a different IME.
                 if (quick?.let { it.step(state) != QuickStart.Step.READY } == true) return@launch
                 if (!app.activate(state.candidate, state.language)) {
@@ -740,7 +807,7 @@ class LocalSetupActivity : AppCompatActivity() {
                     showTrialActions()
                     showHome()
                     editor.post {
-                        if (!isFinishing && editor.isShown && keyboardSelected() && app.localEnabled &&
+                        if (!isFinishing && editor.isShown && isKeyboardSelected() && app.localEnabled &&
                             editor.requestFocus()) ime.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
                     }
                     return@launch
@@ -802,7 +869,8 @@ class LocalSetupActivity : AppCompatActivity() {
         scroll.layoutParams = if (compact) LinearLayout.LayoutParams(0, -1, 1f)
             else LinearLayout.LayoutParams(-1, 0, 1f)
         actions.gravity = Gravity.CENTER_VERTICAL
-        actions.setPadding(if (compact) 0 else dp(24), 0, dp(24), if (compact) 0 else dp(12))
+        val side = resources.getDimensionPixelSize(R.dimen.settings_side)
+        actions.setPadding(if (compact) 0 else side, 0, side, if (compact) 0 else dp(12))
         actions.layoutParams = LinearLayout.LayoutParams(width, if (compact) -1 else -2)
         if (compact && editor.hasFocus()) editor.post {
             editor.bringPointIntoView(editor.selectionStart.coerceAtLeast(0))
@@ -833,25 +901,31 @@ class LocalSetupActivity : AppCompatActivity() {
         }
     }
 
+    private var textRoute: String? = null
+    private var textSettingsReady = false
+    private var wizardRoute: TextView? = null
+    private fun accessHint() = listOfNotNull(getString(R.string.wizard_local), textRoute).joinToString("\n")
+
     private fun refreshSetup() {
         val local = app.localEnabled
-        intro.setText(when {
-            !local -> if (testOnly) R.string.guide_remote else R.string.wizard_remote
-            app.selectedRoute() == null -> R.string.local_missing_model
-            else -> R.string.mode_local_hint
-        })
+        intro.text = when {
+            !local -> getString(if (testOnly) R.string.guide_remote else R.string.wizard_remote)
+            app.selectedRoute() == null -> getString(R.string.local_missing_model)
+            !textSettingsReady -> ""
+            else -> textRoute ?: getString(R.string.mode_local_hint)
+        }
         serverHint.visibility = if (local) View.GONE else View.VISIBLE
         val granted = micDisclosed && MicPermission.isGranted(this)
-        val enabled = keyboardEnabled()
+        val enabled = isKeyboardEnabled()
         if (quick != null && guide == null) {
-            val ready = local && granted && enabled && keyboardSelected() && app.selectedRoute() != null
+            val ready = local && granted && enabled && isKeyboardSelected() && app.selectedRoute() != null
             header.setTitle(if (ready) R.string.guide_complete else R.string.guide_try)
             trialHint.visibility = if (ready) View.VISIBLE else View.GONE
         }
         mic.text = micAction()
         mic.visibility = if (enabled && !granted) View.VISIBLE else View.GONE
         if (testOnly) switchKeyboard.setText(R.string.wizard_select)
-        switchKeyboard.visibility = if (enabled && (!testOnly || !keyboardSelected())) View.VISIBLE else View.GONE
+        switchKeyboard.visibility = if (enabled && (!testOnly || !isKeyboardSelected())) View.VISIBLE else View.GONE
         enable.visibility = if (enabled) View.GONE else View.VISIBLE
         showStats()
     }
@@ -865,24 +939,36 @@ class LocalSetupActivity : AppCompatActivity() {
 
     private fun languageDialog(
         codes: List<String>, current: String, title: Int = R.string.cd_dictation_language,
-        showAvailability: Boolean = false, model: Model? = null, onCancel: (() -> Unit)? = null, pick: (String) -> Unit
+        showAvailability: Boolean = false, model: Model? = null, shortcuts: Map<String, Shortcut> = emptyMap(),
+        onCancel: (() -> Unit)? = null, pick: (String) -> Unit
     ) {
         val installed = installedModels()
         val available = if (showAvailability) installed.flatMap(LanguagePlan::languages).toSet() else emptySet()
         val system = app.systemLanguage()
-        val suggested = listOfNotNull(current, LocalLanguageNames.otherScript(current), "auto", system,
+        val suggested = listOfNotNull(current, LocalLanguageNames.otherScript(current), TINY_AUTO) +
+            app.selectedRoute()?.candidates.orEmpty().map { it.language } + listOfNotNull("auto", system,
             system?.let(LocalLanguageNames::otherScript)) + app.shortcuts().map { it.code } +
             listOf(app.preferredLanguage(), "en") + installed.filter { it.engine == Engine.TINY }.flatMap(LanguagePlan::languages)
         // Only TinyASR actually selects a script. Other engines accept a base language or detect it.
         showLanguagePicker(title, codes, current, suggested, onCancel, explicitScript = { code ->
             when {
+                code == TINY_AUTO || code == "auto" -> false
+                code in shortcuts -> shortcuts.getValue(code).explicitScript
                 model != null -> model.engine == Engine.TINY
                 '-' in code -> true
                 simple -> preferredFor(code)?.engine == Engine.TINY
                 else -> false
             }
         }, detail = { code ->
-            if (code in available) getString(R.string.local_available) else null
+            when {
+                code == TINY_AUTO -> app.selectedRoute()?.candidates?.takeIf { it.isNotEmpty() }?.let {
+                    TinyLanguages.summary(it) + " · " + getString(R.string.tiny_edit)
+                } ?: if ("auto" in codes) "TinyASR" else null
+                code == "auto" && (TINY_AUTO in codes || code in shortcuts) -> "Whisper"
+                code in shortcuts && !shortcuts.getValue(code).explicitScript -> shortcuts.getValue(code).title
+                code in available -> getString(R.string.local_available)
+                else -> null
+            }
         }, pick = pick)
     }
 
@@ -957,6 +1043,7 @@ class LocalSetupActivity : AppCompatActivity() {
         if (testOnly) return
         val code = app.preferredLanguage()
         val installed = installedModels()
+        val useTinyPicker = local && active?.engine == Engine.TINY
         val card = summary.card(showTest)
         val choices = LanguagePlan.choices(code)
         val choice = active ?: choices.firstOrNull { it in installed } ?: choices.first()
@@ -982,14 +1069,44 @@ class LocalSetupActivity : AppCompatActivity() {
                 }
             }
         } else {
+            val candidates = app.selectedRoute()?.candidates.orEmpty()
+            val current = if (candidates.isEmpty()) languageName(app.language(active), active)
+                else getString(R.string.tiny_auto) + " · " + TinyLanguages.summary(candidates)
             card.label(if (app.language(active) == "auto" && active.engine != Engine.WHISPER) description(active)
-                else getString(R.string.local_current_language, languageName(app.language(active), active)), 15)
+                else getString(R.string.local_current_language, current), 15)
             if (!local) {
                 card.button(getString(R.string.simple_switch_phone)) { selectInstalled(active, switchToPhone = true) }
+            } else if (useTinyPicker) {
+                val first = Language(active.id, app.language(active))
+                val alternatives = TinyLanguages.alternatives(installed, first)
+                val shortcuts = app.shortcuts()
+                val codes = TinyLanguages.pickerCodes(active, alternatives, shortcuts)
+                if (codes.size > 1) card.button(getString(R.string.local_quick), secondary = true) {
+                    val revision = app.choiceRevision
+                    languageDialog(codes, if (candidates.isEmpty()) first.language else TINY_AUTO,
+                        model = active, shortcuts = shortcuts.associateBy { it.code }) { next ->
+                        if (!app.localEnabled || revision != app.choiceRevision) return@languageDialog
+                        if (next == TINY_AUTO) {
+                            configureDetection(first, alternatives)
+                        } else {
+                            val pair = candidates.firstOrNull { it.language == next }
+                            val pack = app.remembered(next)
+                                ?: pair?.let(TinyLanguages::model)
+                                ?: active.takeIf { next in TinyCatalog.languages(it) }
+                                ?: alternatives.firstOrNull { it.language == next }?.let(TinyLanguages::model)
+                            if (pack != null) selectFor(pack, next) else toast(R.string.local_missing)
+                        }
+                    }
+                }
             } else if (LanguagePlan.selectableLanguages(active).size > 1) {
                 card.button(getString(R.string.local_manual), secondary = true) { selectInstalled(active) }
             }
-            if (local && active.engine.supportsEarly) {
+            if (useTinyPicker) {
+                card.option(R.string.live_draft, app.liveDraft) {
+                    if (app.supportsLiveDraft) app.liveDraft = it else render()
+                }
+                card.label(getString(R.string.live_draft_help), 14)
+            } else if (local && active.engine.supportsEarly) {
                 card.option(R.string.local_giga_early, app.transcribeWhileRecording) { app.transcribeWhileRecording = it }
                 card.label(getString(R.string.local_giga_early_help), 14)
             }
@@ -998,15 +1115,16 @@ class LocalSetupActivity : AppCompatActivity() {
         // Adding a language opens the compatible models, not the current model's language picker.
         summary.button(getString(R.string.wizard_manage), secondary = !showTest) { openLibrary(code) }
             .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) }
-        if (local && installed.isNotEmpty()) {
+        if (local && !useTinyPicker && installed.isNotEmpty()) {
             val current = active?.let { LanguagePlan.activeCode(it, code, app.language(it)) }
-            val remembered = app.shortcuts().filterNot { it.active }.associateBy { it.code }
+            val remembered = app.shortcuts().filterNot { it.active || it.code == TINY_AUTO }.associateBy { it.code }
             if (remembered.isNotEmpty()) {
                 summary.button(getString(R.string.local_quick), secondary = true) {
                     showLanguagePicker(R.string.local_quick, remembered.keys.toList(), current.orEmpty(),
                         explicitScript = { remembered[it]?.explicitScript == true },
                         detail = { remembered[it]?.title }) { next ->
-                        app.remembered(next)?.let { selectFor(it, next) }
+                        remembered[next]?.let { app.useShortcut(it) }
+                        showHome()
                     }
                 }
             }
@@ -1100,17 +1218,22 @@ class LocalSetupActivity : AppCompatActivity() {
         val downloaded = installedModels()
         val choices = LanguagePlan.choices(lookingAt)
         val saved = LocalModels.all.filter { it in downloaded || LocalModels.partialBytes(this, it) > 0 }
+        val detector = TinyCatalog.detector
+        val installedDetector = LocalModels.installed(this, detector)
+        val partialDetector = LocalModels.partialBytes(this, detector)
+        val hasDetector = installedDetector || partialDetector > 0
         val recent = LanguagePlan.current(downloaded)
         // Show missing dependencies in either tab, outside the counts and recommendations.
-        val missing = pendingWhisper.filterNot { it in downloaded }
+        val missing = pendingModels.filterNot { it in downloaded }
         val ordinary = if (installedOnly) saved.sortedBy { it != selected } else choices
         // The recording can disappear while Android's document picker is open.
-        val entries = LanguagePlan.current((ordinary + missing + listOfNotNull(active)).distinct())
+        val entries = LanguagePlan.current((ordinary + missing + listOfNotNull(active)).distinct() - detector)
         speedHelp.visibility = if (entries.any(SpeechBenchmark::supports)) View.VISIBLE else View.GONE
         languageTab.isEnabled = active == null
         installedTab.isEnabled = active == null
-        val downloads = if (saved.size == downloaded.size) R.string.local_downloaded else R.string.local_downloads
-        installedTab.text = getString(downloads, saved.size)
+        val downloads = if (saved.size == downloaded.size && partialDetector == 0L)
+            R.string.local_downloaded else R.string.local_downloads
+        installedTab.text = getString(downloads, saved.size + if (hasDetector) 1 else 0)
         (if (installedOnly) installedTab else languageTab).isChecked = true
         browse.isEnabled = active == null
         browse.visibility = if (installedOnly) View.GONE else View.VISIBLE
@@ -1122,7 +1245,45 @@ class LocalSetupActivity : AppCompatActivity() {
         checkAll.isEnabled = active == null || testing
         checkAll.text = if (testing) getString(R.string.local_speed_stop, active?.title)
             else getString(R.string.wizard_modern_speed, testable)
-        if (entries.isEmpty()) {
+        if (active == detector || (pendingDetection && !installedDetector)) {
+            val card = catalogue.card(false)
+            card.label(detector.name + " · " + getString(R.string.local_size, megabytes(detector)), bold = true)
+            card.label(getString(R.string.local_missing), 14)
+            if (active == detector) {
+                bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+                card.addView(bar, LinearLayout.LayoutParams(-1, dp(18)))
+                downloadStatus = card.label(getString(R.string.local_preparing), 14)
+                card.button(getString(android.R.string.cancel)) { operation?.cancel() }
+            } else {
+                card.showTransferProblem(detector)
+                card.button(getString(R.string.local_download)) {
+                    transfer(detector, restoring = true)
+                }.isEnabled = active == null
+                card.button(getString(R.string.local_import), secondary = true) {
+                    pick(detector, restoring = true)
+                }.isEnabled = active == null
+            }
+        } else if (installedOnly && hasDetector) {
+            val card = catalogue.card(false)
+            card.label(detector.name + " · " + getString(R.string.tiny_detect), bold = true)
+            card.label(if (installedDetector) getString(R.string.local_size, megabytes(detector))
+                else getString(R.string.local_percent, (100 * partialDetector / detector.size).toInt(), megabytes(detector)))
+            card.button(getString(R.string.local_remove), secondary = true) {
+                AlertDialog.Builder(this).setMessage(getString(R.string.local_confirm, detector.name))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.local_remove) { _, _ ->
+                        startOperation {
+                            try {
+                                LocalModels.delete(app, detector)
+                                app.clearMissingDetection()
+                            } catch (_: java.io.IOException) {
+                                toast(R.string.local_io)
+                            }
+                        }
+                    }.show()
+            }.isEnabled = active == null
+        }
+        if (entries.isEmpty() && !(installedOnly && hasDetector)) {
             catalogue.label(getString(R.string.local_no_models))
             catalogue.button(getString(R.string.local_add_language)) { chooseLanguage() }
         }
@@ -1227,10 +1388,10 @@ class LocalSetupActivity : AppCompatActivity() {
         } else pick(model)
     }
 
-    private fun pick(model: Model) {
+    internal fun pick(model: Model, restoring: Boolean = isRecovery(model)) {
         pendingImport = model.id
         importRevision = selectionRevision()
-        restoringImport = isRecovery(model)
+        restoringImport = restoring
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -1300,7 +1461,13 @@ class LocalSetupActivity : AppCompatActivity() {
 
     private fun removeModel(model: Model) = startOperation {
         try {
+            val revision = app.choiceRevision
+            val saved = app.savedCandidates()
+            val detecting = app.selectedRoute()?.candidates?.isNotEmpty() == true
             LocalRecognition.delete(app, model)
+            if (revision == app.choiceRevision && saved.any { it.model == model.id }) {
+                app.removeDetectionPack(saved.filterNot { it.model == model.id }, detecting)
+            }
             clearDownloadLanguage(model)
             speedProblems.remove(model)
             transferProblems.remove(model)
@@ -1311,7 +1478,7 @@ class LocalSetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun isRecovery(model: Model) = guide == null && model in pendingWhisper
+    private fun isRecovery(model: Model) = guide == null && model in pendingModels
 
     private fun LinearLayout.showTransferProblem(model: Model) {
         val message = transferProblems[model] ?: return
@@ -1349,6 +1516,7 @@ class LocalSetupActivity : AppCompatActivity() {
     private fun transfer(
         model: Model, uri: Uri? = null, revision: Long = selectionRevision(), restoring: Boolean = isRecovery(model)
     ) = startOperation {
+        if (model === TinyCatalog.detector) app.clearMissingDetection()
         val target = if (restoring) null else downloadLanguage(model, revision, uri == null)
         transferProblems.remove(model)
         render(model, uri != null)
@@ -1412,6 +1580,7 @@ class LocalSetupActivity : AppCompatActivity() {
             outState.putBoolean("quickEditor", guide == null)
         }
         outState.putString("code", guide?.language ?: lookingAt)
+        outState.putBoolean("pickingLanguage", pickingLanguage)
         outState.putBoolean("expanded", expanded)
         outState.putString("candidate", guide?.candidate?.id)
         outState.putBoolean("access", guide?.access == true)
@@ -1491,7 +1660,7 @@ class LocalSetupActivity : AppCompatActivity() {
     private fun LinearLayout.modelButton(model: Model, title: String, secondary: Boolean = false, action: () -> Unit) =
         button(title, secondary, action).apply { contentDescription = "$title · ${model.title}" }
 
-    private fun LinearLayout.button(title: String, secondary: Boolean = false, action: () -> Unit) =
+    internal fun LinearLayout.button(title: String, secondary: Boolean = false, action: () -> Unit) =
         MaterialButton(context).also {
             it.text = title
             it.isAllCaps = false

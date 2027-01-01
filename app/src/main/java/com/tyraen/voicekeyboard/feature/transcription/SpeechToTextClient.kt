@@ -20,7 +20,12 @@ data class TranscriptionConfig(
     val quietRecording: Boolean = false,
     val privateCa: PrivateCa? = null,
     /** Report proven pre-upload connection failures to the queue for this attempt only. */
-    val allowFailover: Boolean = false
+    val allowFailover: Boolean = false,
+    val candidates: List<OnDeviceSpeech.Language> = emptyList(),
+    /** True also for a decision to retain the manual fallback. */
+    val languageResolved: Boolean = false,
+    /** Optional local ranges. The first segment also owns [model] and [language]. */
+    val segments: List<OnDeviceSpeech.Segment> = emptyList()
 ) {
     val speechAuthConfigured: Boolean get() = authMode.isConfigured(endpoint, apiKey)
 

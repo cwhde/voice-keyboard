@@ -3,7 +3,9 @@ package com.tyraen.voicekeyboard.local
 import android.content.Context
 import android.os.SystemClock
 import com.tyraen.voicekeyboard.feature.transcription.HallucinationFilter
+import com.tyraen.voicekeyboard.feature.transcription.TranscriptionConfig
 import com.tyraen.voicekeyboard.local.LocalModels.Model
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -33,10 +35,13 @@ internal val Model.title: String get() = if (engine == Engine.WHISPER) "Whisper 
 internal object LocalRecognition {
     private val lock = Mutex()
     private var loaded: Model? = null
+    private var live: TinyAsrEngine.Live? = null
+    private var released: CompletableDeferred<Unit>? = null
 
     data class Transcript(val text: String, val elapsedMs: Long)
 
     private suspend fun unload() {
+        closeLive()
         when (loaded?.engine) {
             Engine.TINY -> TinyAsrEngine.release()
             Engine.PARAKEET -> ParakeetEngine.release()
@@ -54,9 +59,45 @@ internal object LocalRecognition {
 
     private suspend fun select(context: Context, model: Model, coldStart: Boolean): File {
         check(LocalModels.installed(context, model))
+        closeLive()
         if (coldStart || model != loaded) unload()
         loaded = model
         return LocalModels.file(context, model)
+    }
+
+    private fun closeLive() {
+        live?.close()
+        live = null
+        released?.complete(Unit)
+        released = null
+    }
+
+    /** Hold the model lock only for one native call. A queued file has priority over a draft. */
+    suspend fun stream(context: Context, model: Model, language: String): TinyStream {
+        require(model.engine == Engine.TINY)
+        while (true) {
+            val previous = lock.withLock {
+                // A new microphone press can overlap the last blocks of the previous turn.
+                released ?: return openStream(context, model, language)
+            }
+            previous.await()
+        }
+    }
+
+    private suspend fun openStream(context: Context, model: Model, language: String): TinyStream {
+        val decoder = TinyAsrEngine.open(select(context, model, false), language)
+        live = decoder
+        released = CompletableDeferred()
+        return object : TinyStream {
+            override suspend fun push(bytes: ByteArray, samples: Int, preview: Boolean) = lock.withLock {
+                check(live === decoder)
+                decoder.push(bytes, samples, preview)
+            }
+
+            override suspend fun close() = lock.withLock {
+                if (live === decoder) closeLive()
+            }
+        }
     }
 
     /** Never hold the engine lock while waiting for more PCM or for a capture to finish. */
@@ -66,6 +107,28 @@ internal object LocalRecognition {
         require(model.engine.supportsEarly)
         GigaAmEngine.next(select(context, model, false), file, offset, available, model.engine)
     }
+
+    /** Decode sequentially, keeping only one pack in memory. An incomplete result must
+     * leave the whole recording available for retry, including the first phrase. */
+    suspend fun transcribeSegments(context: Context, audio: File, config: TranscriptionConfig): Transcript =
+        lock.withLock {
+            check(TinyPhrases.supports(config.candidates))
+            val start = SystemClock.elapsedRealtime()
+            var offset = 0
+            val parts = config.segments.map { (end, choice) ->
+                currentCoroutineContext().ensureActive()
+                val pack = checkNotNull(TinyLanguages.model(choice))
+                val path = select(context, pack, false)
+                val text = TinyAsrEngine.transcribe(path, audio, choice.language, offset, end)
+                check(text.isNotBlank())
+                offset = end
+                text
+            }
+            currentCoroutineContext().ensureActive()
+            val cleaned = HallucinationFilter.clean(parts.joinToString(" "),
+                recordingDurationMs = config.recordingDurationMs, quietRecording = config.quietRecording)
+            Transcript(cleaned, SystemClock.elapsedRealtime() - start)
+        }
 
     suspend fun run(
         context: Context, model: Model, audio: File, language: String, durationMs: Long,

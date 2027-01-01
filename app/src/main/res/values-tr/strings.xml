@@ -22,6 +22,7 @@
     <string name="status_idle">Mikrofona dokunun veya basılı tutun</string>
     <string name="status_recording">Kaydediliyor\u2026</string>
     <string name="status_transcribing">Dönüştürülüyor\u2026</string>
+    <string name="status_no_text_recognized">Metin tanınmadı</string>
     <string name="status_error">Hata: %s</string>
     <string name="settings_title">Voice Keyboard Ayarları</string>
     <string name="settings_api_key">Konuşmayı metne çevirme API anahtarı</string>
@@ -122,7 +123,7 @@
     <string name="pp_prompt_shorten_label">Kısaltma promptu</string>
     <string name="pp_prompt_emoji_label">Emoji promptu</string>
     <string name="pp_prompt_suffix_label">Çıktı talimatı</string>
-    <string name="pp_prompt_suffix_hint">Her prompta eklenir</string>
+    <string name="pp_prompt_suffix_hint">Yalnızca sunucu modunda promptların sonuna eklenir</string>
     <string name="pp_translate">Çevir</string>
     <string name="pp_translate_into">%1$s diline çevir</string>
     <string name="pp_translate_title">Çeviri</string>

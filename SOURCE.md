@@ -1,19 +1,21 @@
-# Build Voice Keyboard 2.3.1 from source
+# Build Voice Keyboard 2.4.2 from source
 
 The application and its dependencies are available without signing in. For
-2.3.1, use these two downloads together.
+2.4.2, use these two downloads together.
 
-1. [Application, Gradle wrapper, build scripts, model catalog and notices](https://github.com/cwhde/voice-keyboard/archive/refs/tags/v2.3.1.zip)
+1. [Application, Gradle wrapper, build scripts, model catalog and notices](https://github.com/rustemar/voice-keyboard/archive/refs/tags/v2.4.2.zip)
    from the exact release tag. Extract this ZIP and open its project directory.
-2. [Shared dependency sources](https://github.com/cwhde/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip)
+2. [Shared dependency sources](https://github.com/rustemar/voice-keyboard/releases/download/preview-2.0.0-alpha.3/VoiceKeyboard-2.0.0-alpha.3-source.zip)
    with SHA-256 `98a7ca084207298bfce7416b7f28ed455a25c889db40c4737b227dead3bf788e`.
    The command below downloads this file once and caches it by digest. It reads
    only the 128 files listed in [the manifest](tools/sources/files.tsv).
    **Do not unpack this second ZIP over the application.** It also contains
    an older app, which the script ignores.
 
-The application archive includes the [TinyASR decoder patch](tools/local-asr/tinyasr/keep-speech-onset.patch).
-The build applies it to a copy of the verified dependency sources.
+The application archive includes the TinyASR [speech onset](tools/local-asr/tinyasr/keep-speech-onset.patch),
+[live session](tools/local-asr/tinyasr/live-commits.patch) and
+[Zapformer preview](tools/local-asr/tinyasr/zapformer-preview.patch) patches.
+The build applies all three patches to a copy of the verified dependency sources.
 
 Use Linux x86-64, JDK 17, Android SDK Platform 34, Build Tools 34.0.0,
 Android NDK 29.0.14206865, Python 3.10+ with venv, a C/C++ toolchain,
@@ -60,7 +62,7 @@ The [dictation engines](tools/local-asr/README.md) run on 64-bit ARM with
 Android 10 or later. Server dictation and the keyboard require Android 7.0+.
 For the exact build steps used on GitHub, see the [workflow](.github/workflows/build.yml).
 
-The 2.3.1 runtime includes the ARM64 operators for
+The 2.4.2 runtime includes the ARM64 operators for
 [Transcribe 2.0 Nano](tools/local-asr/README.md#transcribe-20-nano).
 Rebuild the runtime from this checkout when upgrading from 2.0.2.
 Nano shares Parakeet’s bundled feature extractor. Building the APK requires
@@ -73,9 +75,31 @@ own key using Android Build Tools before installing it on a test device.
 Android only accepts updates with a matching signing key. Uninstalling an
 existing copy deletes its private data. Keep backups secure.
 
+## Reproduce the TinyLID model
+
+The application archive includes the [TinyLID header](tools/local-asr/tinyasr/tinylid.h)
+from [TinyASR 39021c5](https://github.com/dkaraush/tinyasr/blob/39021c5372df3d311c9968583c60331e03ab097b/include/tinylid.h).
+The shared archive already supplies the Rust implementation in `src/lid/`.
+The build checks the header locally. Users can download or import the optional
+language detector when they enable automatic language selection. To inspect it,
+decompress [tinylid.bin.gz](https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tinylid.bin.gz)
+with `gzip -dc`. See the [original weights](https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/tinylid)
+and [component notice](app/src/localPreview/assets/third_party/tinyasr-NOTICE.txt).
+
+To regenerate the detector from the floating-point checkpoint, put `model.safetensors`
+and `config.json` from the original weights link in a directory called `checkpoint`.
+This optional check uses Python 3 and NumPy (tested with 3.10 and 2.2.6).
+The app builds without the detector weights, the checkpoint or NumPy.
+To compare the regenerated weights with the original download, run
+
+```sh
+python3 tools/local-asr/tinyasr/export_tinylid.py checkpoint tinylid.bin
+gzip -dc tinylid.bin.gz | cmp tinylid.bin -
+```
+
 ## Inspect or reuse the sources
 
-- Already downloaded the second file? Place it under
+- Already downloaded the shared dependency archive? Place it under
   `~/.cache/voice-keyboard/sources/` using the SHA-256 above as the filename,
   without an extension, and run `python3 tools/sources/restore.py --offline`.
   Use `--cache DIR` to select another cache. This option only controls source

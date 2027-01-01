@@ -22,6 +22,7 @@
     <string name="status_idle">Tocca o tieni premuto il microfono</string>
     <string name="status_recording">Registrazione\u2026</string>
     <string name="status_transcribing">Trascrizione\u2026</string>
+    <string name="status_no_text_recognized">Nessun testo riconosciuto</string>
     <string name="status_error">Errore: %s</string>
     <string name="settings_title">Impostazioni Voice Keyboard</string>
     <string name="settings_api_key">Chiave API per il riconoscimento vocale</string>
@@ -122,7 +123,7 @@
     <string name="pp_prompt_shorten_label">Prompt abbreviazione</string>
     <string name="pp_prompt_emoji_label">Prompt emoji</string>
     <string name="pp_prompt_suffix_label">Istruzione di output</string>
-    <string name="pp_prompt_suffix_hint">Aggiunto a ogni prompt</string>
+    <string name="pp_prompt_suffix_hint">Aggiunto ai prompt solo in modalità server</string>
     <string name="pp_translate">Traduci</string>
     <string name="pp_translate_into">Traduci in %1$s</string>
     <string name="pp_translate_title">Traduzione</string>

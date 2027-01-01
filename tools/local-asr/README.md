@@ -1,4 +1,4 @@
-# Voice Keyboard 2.3.1 · On-device dictation
+# Voice Keyboard 2.4.2 · On-device dictation
 
 Server dictation and [gesture typing](../glide/README.md) work on Android 7+.
 On-device speech needs Android 10 or later and 64-bit ARM. The keyboard checks
@@ -14,7 +14,12 @@ Once you have a selected model and verified server, you can also switch modes
 on the main settings screen. Downloading a model alone leaves server mode
 active if you were using a server.
 
-New on-device recordings stay local, including when a model fails.
+On-device audio stays on the phone even if recognition fails. By default,
+transcripts stay local too. If you [allow text editing](../../README.md#optional-text-provider),
+the keyboard shows the recipient before recording and sends the final text
+after local replacements with your instruction. If editing fails, you keep
+the local transcript. Tap **Stop sending text** on the main screen to turn
+editing off.
 Earlier server recordings can still upload or retry after a mode change.
 See the [upgrade notes](../../PREVIEW.md) and [privacy policy](../../PRIVACY.md#on-device-dictation).
 
@@ -27,7 +32,14 @@ from [verified TinyASR sources](tinyasr/sources.sha256) and
 The TinyASR build applies a [patch](tinyasr/keep-speech-onset.patch) to
 a copy of the verified sources. It keeps up to one second of recorded
 audio before the detector flags speech, so a late detection can still
-include the first words.
+include the first words. A second [patch](tinyasr/live-commits.patch)
+uses the same incremental full-context decoder for the final words of
+a live session. It drains each 4,096-sample block and the last shorter
+block before finishing. The causal stream supplies only the temporary
+preview. A successful session needs no additional file transcription.
+The [Zapformer preview patch](tinyasr/zapformer-preview.patch) keeps
+the sliding window aligned with complete encoder chunks and leaves
+the lookahead frames for the following chunk.
 The native scripts check exported JNI methods and 16 KB ELF load alignment.
 The [four-ABI runtime](../onnxruntime/README.md) includes the ONNX reader
 on ARM64 and the smaller Silero-only runtime on the other architectures.
@@ -86,7 +98,7 @@ and partial downloads.
 
 Some Telegram TinyASR packs support multiple languages. You can add a
 shortcut for each language without downloading the pack again.
-TinyASR uses one selected language at a time. GigaAM, NVIDIA Parakeet
+TinyASR usually uses one language per recording. GigaAM, NVIDIA Parakeet
 and Nano automatically detect the spoken language within their supported
 sets. Compatible Whisper models appear last. **Whisper Base** and
 **Small** cover 69 catalog languages. **Large v3 Turbo** also supports
@@ -99,6 +111,65 @@ or hold it to pick a language and model. A newer choice made during
 a download takes precedence when the transfer finishes. Each local
 recording can last up to ten minutes and retains its model and language
 for retries. If you deleted the model, reinstall it before retrying.
+
+## Detect a TinyASR language for each recording
+
+Start with the language you want TinyASR to use when it is unsure.
+Open **Dictation language → Detect for each recording**, select the
+other languages you speak and tap **Download and enable**. This downloads
+[TinyLID](https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/tinylid.bin.gz)
+from Hugging Face once (about 4 MB). To set up offline, tap **Import and enable**
+and select the original `tinylid.bin.gz` file instead. Once installed,
+tap **Save** when you change the list. In advanced settings,
+open **On-device models → Switch dictation language**. The option
+appears when the installed TinyASR packs cover at least two spoken
+languages. For English and Spanish you can use the single EN / ES / IT / PT
+pack. For English and Arabic, install an English pack and the Arabic pack.
+
+To dictate in English and Arabic together, select just those two languages.
+Pause when you switch languages. After you stop, the keyboard looks for
+a change of language between phrases and combines the results into one text.
+A short phrase or a switch without a pause can be missed.
+
+The keyboard uses the language and pack you chose for each entry.
+Pick one writing system per language. Speech alone cannot tell TinyASR
+which script to use. Short phrases and similar languages can be hard to
+distinguish. Hold the language key to pick a language yourself or to
+return to automatic detection. To remove the automatic shortcut, open
+**Detect for each recording** and tap **Turn off**.
+
+Turning detection off keeps TinyLID for later. To remove it, open
+**Manage models → Downloaded**, find TinyLID and tap **Delete**.
+Your speech packs remain available for manual selection.
+If a pending recording still needs language detection, reinstall TinyLID in
+**Manage models** and retry. The keyboard never downloads it during dictation.
+
+Silero finds speech in the first four seconds. If the result is uncertain
+and there is more audio, the detector examines up to twelve seconds from
+the start. After a long initial pause it skips windows of silence until
+it finds speech. It compares the scores for the selected languages.
+The keyboard keeps the full recording, including the opening words.
+For English and Arabic together, it checks the phrases on the phone and
+only divides the audio at a pause when confident about both languages.
+
+## Live preview
+
+With a TinyASR pack selected, open **Advanced settings → On-device models**
+and turn on **Live preview**. This optional setting can use more battery.
+
+The draft appears on the keyboard when the first words are ready.
+It follows new words as you speak. Scroll back to read earlier words
+and return to the bottom to follow along again. The draft may change
+or lag behind your voice. When you use language detection, the keyboard
+waits for a confident match before showing a draft. You may finish
+a short recording before any words appear. During English and Arabic
+dictation, the draft uses the first language detected until you stop.
+
+Only the final text goes into the app after you stop. If you move
+the cursor or switch editors and the keyboard can no longer insert
+the text safely, look in **Saved texts**. Cancel to discard the recording.
+If live recognition fails, the keyboard can recover the final text
+from the recording on your phone.
 
 ## Transcribe 2.0 Nano
 

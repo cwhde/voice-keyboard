@@ -24,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.tyraen.voicekeyboard.BuildConfig
 import com.tyraen.voicekeyboard.R
@@ -46,6 +47,7 @@ class QuickCorrectionPanel(
     private val getDictationLanguages: () -> List<String>,
     private val isTerminalTarget: () -> Boolean,
     private val onEnter: () -> Unit,
+    private val onEdit: () -> Unit,
     private val onShown: (Boolean) -> Unit,
     private val onNotice: (String) -> Unit
 ) {
@@ -117,6 +119,7 @@ class QuickCorrectionPanel(
     val microphone: View get() = close
     private var voiceCode: String? = null
     private var recording = false
+    private val draft = LiveDraftPanel(context, singleLine = true)
     private val recordingLabel = KeyButton(15f).apply {
         setText(R.string.status_recording)
         isClickable = false
@@ -125,7 +128,7 @@ class QuickCorrectionPanel(
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val body: LinearLayout = (if (glide != null) {
-        GlideSurface(context, ::strokeLayout, ::stroke)
+        GlideSurface(context, ::strokeLayout, onEdit, ::stroke)
     } else LinearLayout(context)).apply {
         id = R.id.quickCorrectionKeys
         orientation = LinearLayout.VERTICAL
@@ -189,6 +192,7 @@ class QuickCorrectionPanel(
             setOnClickListener { if (page == Page.LAYOUTS) render() else showLayouts() }
         }
         header.addView(recordingLabel, LinearLayout.LayoutParams(0, -1, 1f))
+        header.addView(draft, LinearLayout.LayoutParams(0, -1, 1f))
         header.addView(language, LinearLayout.LayoutParams(0, -1, 1f))
         configureHeaderIcon(more, R.id.btnQuickCorrectionCharacters, R.drawable.ic_correction_more,
             R.string.qc_more_characters) { if (page == Page.CHARACTERS) render() else showCharacters() }
@@ -199,7 +203,10 @@ class QuickCorrectionPanel(
             header.addView(dictationKey, LinearLayout.LayoutParams(dp(48), -1).apply { marginStart = dp(8) })
         }
         configureHeaderIcon(paste, R.id.btnQuickCorrectionPaste, R.drawable.ic_paste,
-            android.R.string.paste) { keystrokes.pasteFromClipboard(context, !isInstructionMode && isTerminalTarget()) }
+            android.R.string.paste) {
+            if (!isInstructionMode) onEdit()
+            keystrokes.pasteFromClipboard(context, !isInstructionMode && isTerminalTarget())
+        }
         configureHeaderIcon(close, R.id.btnQuickCorrectionClose, R.drawable.ic_close,
             R.string.qc_return_to_voice) { finishEditing() }
         overlay.addView(header, LinearLayout.LayoutParams(-1, headerHeight).apply { bottomMargin = rowGap })
@@ -362,9 +369,62 @@ class QuickCorrectionPanel(
         }
     }
 
+    private var hintGrant: String? = null
+    internal var heldRecipient: String? = null
+        private set
+
+    /** A tap returns to voice. Only a hold records, so use the existing header during that delay. */
+    internal fun showRecipientHint(modes: DictationModes) {
+        if (!visible || recording || isInstructionMode) return
+        val recipient = modes.localRecipient ?: return
+        val grant = modes.editingGrant ?: return
+        hintGrant = grant
+        heldRecipient = null
+        language.visibility = View.GONE
+        more.visibility = View.GONE
+        choices.visibility = View.GONE
+        switchLanguage.visibility = View.GONE
+        dictationKey.visibility = View.GONE
+        val label = context.getString(R.string.local_edit_target, recipient)
+        recordingLabel.text = label
+        recordingLabel.visibility = View.VISIBLE
+        recordingLabel.doOnPreDraw {
+            if (hintGrant == grant && !recording && recordingLabel.fullyShows(label)) heldRecipient = grant
+        }
+    }
+
+    internal fun clearRecipientHint() {
+        if (hintGrant == null) return
+        hintGrant = null
+        heldRecipient = null
+        switchLanguage.visibility = View.VISIBLE
+        updateDictationControls()
+        if (!recording) {
+            recordingLabel.visibility = View.GONE
+            restoreHeader()
+        }
+    }
+
+    private fun restoreHeader(suggestions: Boolean = choices.childCount > 0) {
+        choices.visibility = if (suggestions) View.VISIBLE else View.GONE
+        language.visibility = if (suggestions) View.GONE else View.VISIBLE
+        more.visibility = if (!suggestions && !symbols && layout.extraCharacters.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
+    // Reuse the recording status on short screens so a draft cannot push
+    // the bottom row under the space bar or move the held microphone.
+    fun showDraft(value: String?): Boolean {
+        if (!compactHeight || !visible || !recording) return false
+        draft.render(value)
+        recordingLabel.visibility = if (draft.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        return true
+    }
+
     fun showRecording(active: Boolean) {
         if (recording == active || !visible || isInstructionMode || !BuildConfig.GLIDE_PREVIEW) return
         recording = active
+        clearRecipientHint()
+        if (active) recordingLabel.setText(R.string.status_recording) else draft.render(null)
         recordingLabel.visibility = if (active) View.VISIBLE else View.GONE
         dictationKey.isEnabled = !active
         close.setBackgroundResource(if (active) R.drawable.mic_button_recording else R.drawable.correction_control_key)
@@ -378,18 +438,14 @@ class QuickCorrectionPanel(
             more.visibility = View.GONE
             choices.visibility = View.GONE
         } else {
-            language.visibility = View.VISIBLE
-            more.visibility = if (!symbols && layout.extraCharacters.isNotEmpty()) View.VISIBLE else View.GONE
+            restoreHeader()
         }
     }
 
     private fun showChoices(words: List<String>) {
         choices.removeAllViews()
         if (recording) return
-        choices.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
-        language.visibility = if (words.isEmpty()) View.VISIBLE else View.GONE
-        more.visibility = if (words.isEmpty() && !symbols && layout.extraCharacters.isNotEmpty())
-            View.VISIBLE else View.GONE
+        if (hintGrant == null) restoreHeader(words.isNotEmpty())
         // Long alternatives should remain readable even when the language selector takes space.
         val cell = (header.width - close.width - switchLanguage.width -
             (if (voiceCode == null) 0 else dictationKey.width) - dp(22)) / 3
@@ -403,7 +459,10 @@ class QuickCorrectionPanel(
         measure.textSize = dp(18).toFloat()
         for (index in GlideLayouts.suggestionOrder(words.size, scrolling)) {
             val word = words[index]
-            val button = keyButton(word, size = if (scrolling) 18f else 16f, control = index == 0) { glide?.replace(word) }
+            val button = keyButton(word, size = if (scrolling) 18f else 16f, control = index == 0) {
+                onEdit()
+                glide?.replace(word)
+            }
             if (index == 0) button.setTypeface(button.typeface, Typeface.BOLD)
             val params = if (scrolling) {
                 val width = (dp(20) + measure.measureText(word).toInt()).coerceAtLeast(dp(54))
@@ -445,20 +504,33 @@ class QuickCorrectionPanel(
 
     private fun resize() {
         header.layoutParams.height = headerHeight
-        footer.layoutParams.height = keyHeight
         instructionEditor?.layoutParams?.height = instructionHeight()
         // The host measures this foreground sheet by its own content, not the previous panel.
         // Keep the bottom action row pinned while the alphabet scrolls in short windows.
         val displayHeight = context.resources.displayMetrics.heightPixels.coerceAtLeast(1)
         val configuredHeight = context.resources.configuration.screenHeightDp
             .takeIf { it > 0 }?.let(::dp) ?: displayHeight
-        // Leave space for the receiving editor in landscape and short split windows. The
-        // alphabet can scroll; its pinned action row should not replace the whole host app.
+        // A scrollable alphabet cannot accept swipes. Fit all rows, including the five Hindi rows,
+        // when they can keep their minimum key height. Taller pages can still scroll.
+        val fit = compactHeight && page == Page.KEYS && !symbols && !isInstructionMode &&
+            omitDigits && body.childCount == layout.rows.size
         val available = CorrectionKeyboardGeometry.availableHeight(
             viewport = minOf(displayHeight, configuredHeight),
             constrained = compactHeight,
-            editorReserve = dp(96)
+            editorReserve = dp(if (fit) 64 else 96)
         )
+        val padding = overlay.paddingTop + overlay.paddingBottom
+        val fittedHeight = if (fit) CorrectionKeyboardGeometry.fitAlphabetKeys(
+            available, padding + headerHeight + (layout.rows.size + 1) * rowGap, keyHeight, dp(34), layout.rows.size
+        ) else keyHeight
+        if (fit) for (index in 0 until body.childCount) {
+            val row = body.getChildAt(index)
+            row.layoutParams = row.layoutParams.apply { height = fittedHeight + rowGap }
+        }
+        footer.layoutParams = footer.layoutParams.apply { height = fittedHeight }
+        footer.getChildAt(0)?.let { row ->
+            row.layoutParams = row.layoutParams.apply { height = fittedHeight }
+        }
         val rows = when {
             glide != null && page == Page.LAYOUTS -> GlideLayouts.count
             symbols -> QuickCorrectionLayouts.symbols.size
@@ -468,9 +540,9 @@ class QuickCorrectionPanel(
             header = headerHeight + rowGap,
             instruction = instructionHeight(),
             keyRows = rows,
-            keyHeight = keyHeight,
+            keyHeight = fittedHeight,
             rowGap = rowGap,
-            padding = overlay.paddingTop + overlay.paddingBottom + keyHeight,
+            padding = padding + fittedHeight,
             available = available
         ))
         root.requestLayout()
@@ -510,6 +582,7 @@ class QuickCorrectionPanel(
 
     fun hide() {
         overlay.removeCallbacks(updateShift)
+        clearRecipientHint()
         showRecording(false)
         resetGlide()
         val wasVisible = visible
@@ -669,8 +742,10 @@ class QuickCorrectionPanel(
         ) {
             when {
                 instructionEditor != null -> finishEditing()
-                glide != null -> glide.tap(onEnter)
-                else -> onEnter()
+                else -> {
+                    onEdit()
+                    if (glide != null) glide.tap(onEnter) else onEnter()
+                }
             }
         }.apply {
             id = R.id.btnQuickCorrectionEnter
@@ -850,7 +925,10 @@ class QuickCorrectionPanel(
         return false
     }
 
-    private fun undoGlide() = glide?.undo() == true
+    private fun undoGlide(): Boolean {
+        if (!isInstructionMode) onEdit()
+        return glide?.undo() == true
+    }
 
     private fun selectLayout(candidate: QuickCorrectionLayout) {
         leaveKeys()
@@ -924,6 +1002,7 @@ class QuickCorrectionPanel(
     }
 
     private fun commit(value: String) {
+        if (!isInstructionMode) onEdit()
         val keys = layout
         val letter = !symbols && value.any { it.lowercaseChar() != it.uppercaseChar() }
         val forced = letter && shift.forcedUpper

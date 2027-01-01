@@ -5,4 +5,7 @@
     <string name="dictation_auto">El idioma se detecta automáticamente.</string>
     <string name="dictation_switch_hint">Añade varios idiomas para cambiar entre ellos desde el teclado. Quita todos para activar la detección automática.</string>
     <string name="dictation_optional">Idiomas de dictado (opcional)</string>
+    <string name="tiny_auto">Auto</string>
+    <string name="tiny_detect">Detectar en cada grabación</string>
+    <string name="tiny_languages_hint">El idioma principal (%1$s) ya está incluido y se usará en caso de duda. Elige otros idiomas.</string>
 </resources>
