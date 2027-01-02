@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Voice Keyboard** is an [open-source Android keyboard](https://github.com/rustemar/voice-keyboard). Version 2.4.3 supports [on-device dictation](#on-device-dictation) on Android 10+ running on 64-bit ARM. You can also use a provider or your own speech server on Android 7.0+.
+**Voice Keyboard** is an [open-source Android keyboard](https://github.com/cwhde/voice-keyboard). Version 2.4.3 supports [on-device dictation](#on-device-dictation) on Android 10+ running on 64-bit ARM. You can also use a provider or your own speech server on Android 7.0+.
 
 _Last updated 2027-01-01_
 
@@ -216,7 +216,7 @@ The next time you open settings, the app offers to save, share or dismiss the re
 
 ## Permissions
 
-The following permissions apply to version 2.4.3. The [alpha.3 privacy policy](https://github.com/rustemar/voice-keyboard/blob/preview-2.0.0-alpha.3/PRIVACY.md) describes the earlier preview, which omitted voice input for other apps.
+The following permissions apply to version 2.4.3. The [alpha.3 privacy policy](https://github.com/cwhde/voice-keyboard/blob/preview-2.0.0-alpha.3/PRIVACY.md) describes the earlier preview, which omitted voice input for other apps.
 
 | Permission | Purpose |
 |---|---|
@@ -261,7 +261,7 @@ You can inspect the [shared source code](app/src/main) and the [model manager an
 
 The 2.0.0-alpha.3 preview made manual checks only. If you enabled automatic GitHub checks in an earlier stable version, the saved preference applies again when you install a stable version.
 
-Each check requests `https://api.github.com/repos/rustemar/voice-keyboard/releases?per_page=100` and compares versions locally. GitHub and its file hosts can see your IP address and which release list or APK you request. Update requests include no recordings, transcripts or provider keys.
+Each check requests `https://api.github.com/repos/cwhde/voice-keyboard/releases?per_page=100` and compares versions locally. GitHub and its file hosts can see your IP address and which release list or APK you request. Update requests include no recordings, transcripts or provider keys.
 
 If an update is available, the app shows the release notes and explains that GitHub downloads come directly from the developer and bypass app store review. You decide whether to download the APK.
 
@@ -281,4 +281,4 @@ If this policy changes in a way that affects what data leaves your device, the c
 
 ## Contact
 
-For questions, concerns or false-positive reports, [open an issue](https://github.com/rustemar/voice-keyboard/issues) or email <hukutu4.eth@gmail.com>. **GitHub issues are public.** Remove credentials, private text and other personal information from screenshots and logs before posting.
+For questions, concerns or false-positive reports, [open an issue](https://github.com/cwhde/voice-keyboard/issues) or email <hukutu4.eth@gmail.com>. **GitHub issues are public.** Remove credentials, private text and other personal information from screenshots and logs before posting.
